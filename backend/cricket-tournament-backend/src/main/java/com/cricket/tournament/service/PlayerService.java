@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.cricket.tournament.dto.PlayerRequest;
 import com.cricket.tournament.dto.PlayerResponse;
 import com.cricket.tournament.entity.Player;
+import com.cricket.tournament.util.PlayerRoles;
 import com.cricket.tournament.entity.Team;
 import com.cricket.tournament.exception.ResourceNotFoundException;
 import com.cricket.tournament.repository.PlayerRepository;
@@ -38,16 +39,23 @@ public class PlayerService {
         Player player = new Player();
 
         player.setName(request.getName().trim());
-        player.setRole(request.getRole().trim().toUpperCase());
+        String role = PlayerRoles.normalize(request.getRole());
+
+        if (!PlayerRoles.isValid(role)) {
+            throw new IllegalArgumentException(
+                    "Player role must be one of: BATTER, BOWLER, ALL_ROUNDER, WICKET_KEEPER");
+        }
+
+        player.setRole(role);
         player.setBattingStyle(
-                request.getBattingStyle().trim().toUpperCase());
+                PlayerRoles.toToken(request.getBattingStyle()));
 
         String bowlingStyle = request.getBowlingStyle();
 
         player.setBowlingStyle(
                 bowlingStyle == null || bowlingStyle.isBlank()
                         ? null
-                        : bowlingStyle.trim().toUpperCase());
+                        : PlayerRoles.toToken(bowlingStyle));
 
         player.setTeam(team);
 

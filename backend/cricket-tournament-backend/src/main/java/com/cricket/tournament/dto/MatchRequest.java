@@ -33,7 +33,39 @@ public class MatchRequest {
     @Positive(message = "Overs must be greater than zero")
     private Integer scheduledOvers;
 
+    @Positive(message = "Max overs per bowler must be greater than zero")
+    private Integer maxOversPerBowler;
+
+    private Boolean consecutiveOverRestriction;
+
+    @Size(max = 500, message = "Custom rules cannot exceed 500 characters")
+    private String customRules;
+
     public MatchRequest() {
+    }
+
+    public Integer getMaxOversPerBowler() {
+        return maxOversPerBowler;
+    }
+
+    public void setMaxOversPerBowler(Integer maxOversPerBowler) {
+        this.maxOversPerBowler = maxOversPerBowler;
+    }
+
+    public Boolean getConsecutiveOverRestriction() {
+        return consecutiveOverRestriction;
+    }
+
+    public void setConsecutiveOverRestriction(Boolean consecutiveOverRestriction) {
+        this.consecutiveOverRestriction = consecutiveOverRestriction;
+    }
+
+    public String getCustomRules() {
+        return customRules;
+    }
+
+    public void setCustomRules(String customRules) {
+        this.customRules = customRules;
     }
 
     public String getMatchName() {

@@ -1,5 +1,7 @@
 package com.cricket.tournament.service;
 
+import com.cricket.tournament.enums.MatchStatus;
+
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -25,15 +27,18 @@ public class MatchService {
     private final MatchRepository matchRepository;
     private final TeamRepository teamRepository;
     private final TournamentRepository tournamentRepository;
+    private final MatchResultService matchResultService;
 
     public MatchService(
             MatchRepository matchRepository,
             TeamRepository teamRepository,
-            TournamentRepository tournamentRepository) {
+            TournamentRepository tournamentRepository,
+            MatchResultService matchResultService) {
 
         this.matchRepository = matchRepository;
         this.teamRepository = teamRepository;
         this.tournamentRepository = tournamentRepository;
+        this.matchResultService = matchResultService;
     }
 
     // Schedule a match under a tournament
@@ -117,7 +122,7 @@ public class MatchService {
         match.setFormat(format);
         match.setVenue(request.getVenue().trim());
         match.setMatchDateTime(request.getMatchDateTime());
-        match.setStatus("SCHEDULED");
+        match.setStatus(MatchStatus.SCHEDULED);
 
         match.setTournament(tournament);
         match.setTeam1(team1);
@@ -125,6 +130,10 @@ public class MatchService {
 
         match.setScheduledOvers(overs);
         match.setCurrentOvers(overs);
+
+        applyRules(match, request.getMaxOversPerBowler(),
+                request.getConsecutiveOverRestriction(),
+                request.getCustomRules(), true);
 
         Match savedMatch = matchRepository.save(match);
 
@@ -157,17 +166,23 @@ public class MatchService {
         return convertToResponse(match);
     }
 
+    // End a Test match as a draw (time ran out).
+    @Transactional
+    public MatchResponse declareDraw(Long matchId) {
+        return convertToResponse(matchResultService.declareDraw(matchId));
+    }
+
     // Convert the database entity into a response DTO
 
     private MatchResponse convertToResponse(Match match) {
 
-        return new MatchResponse(
+        MatchResponse response = new MatchResponse(
                 match.getId(),
                 match.getMatchName(),
                 match.getFormat(),
                 match.getVenue(),
                 match.getMatchDateTime(),
-                match.getStatus(),
+                match.getStatus().name(),
                 match.getTournament().getId(),
                 match.getTournament().getName(),
                 match.getTeam1().getId(),
@@ -183,9 +198,74 @@ public class MatchService {
                 match.getWinner() != null
                         ? match.getWinner().getName()
                         : null,
-                match.getResultType(),
+                match.getResultType() != null ? match.getResultType().name() : null,
                 match.getResultSummary()
         );
+
+        response.setMaxOversPerBowler(match.getMaxOversPerBowler());
+        response.setConsecutiveOverRestriction(
+                match.isConsecutiveOverRestriction());
+        response.setCustomRules(match.getCustomRules());
+        return response;
+    }
+
+    // FR-21: update match rules; allowed only before the match starts
+    @Transactional
+    public MatchResponse updateRules(Long matchId,
+            com.cricket.tournament.dto.MatchRulesRequest request) {
+
+        Match match = matchRepository.findById(matchId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Match not found with ID: " + matchId));
+
+        if (match.getStatus() != MatchStatus.SCHEDULED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Match rules are locked once the match has started");
+        }
+
+        applyRules(match, request.getMaxOversPerBowler(),
+                request.getConsecutiveOverRestriction(),
+                request.getCustomRules(), false);
+
+        return convertToResponse(matchRepository.save(match));
+    }
+
+    private void applyRules(Match match, Integer maxOversPerBowler,
+            Boolean consecutiveRestriction, String customRules,
+            boolean applyDefaults) {
+
+        Integer overs = match.getScheduledOvers();
+
+        if (maxOversPerBowler == null && applyDefaults && overs != null) {
+            // Standard limits: T20 = 4, ODI = 10, custom = one fifth of overs
+            switch (match.getFormat()) {
+                case "T20": maxOversPerBowler = 4; break;
+                case "ODI": maxOversPerBowler = 10; break;
+                default: maxOversPerBowler = Math.max(1, (int) Math.ceil(overs / 5.0));
+            }
+            maxOversPerBowler = Math.min(maxOversPerBowler, overs);
+        }
+
+        if (maxOversPerBowler != null) {
+            if (overs == null) {
+                throw new IllegalArgumentException(
+                        "Max overs per bowler requires a fixed overs limit");
+            }
+            if (maxOversPerBowler > overs) {
+                throw new IllegalArgumentException(
+                        "Max overs per bowler cannot exceed the match overs");
+            }
+            match.setMaxOversPerBowler(maxOversPerBowler);
+        }
+
+        if (consecutiveRestriction != null) {
+            match.setConsecutiveOverRestriction(consecutiveRestriction);
+        }
+
+        if (customRules != null) {
+            match.setCustomRules(customRules.trim());
+        }
     }
  
 
@@ -200,8 +280,8 @@ public class MatchService {
                         "Match not found with ID: " + matchId));
 
         // Only scheduled or live matches can have their overs revised
-        if (!match.getStatus().equals("SCHEDULED")
-                && !match.getStatus().equals("LIVE")) {
+        if (match.getStatus() != MatchStatus.SCHEDULED
+                && match.getStatus() != MatchStatus.LIVE) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Overs cannot be revised for a completed or cancelled match");

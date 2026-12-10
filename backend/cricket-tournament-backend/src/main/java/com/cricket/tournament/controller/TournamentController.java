@@ -11,7 +11,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.cricket.tournament.entity.Tournament;
+import com.cricket.tournament.dto.TournamentRequest;
+import com.cricket.tournament.dto.TournamentResponse;
 import com.cricket.tournament.service.TournamentService;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,26 +30,26 @@ public class TournamentController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Tournament createTournament(
-            @Valid @RequestBody Tournament tournament) {
+    public TournamentResponse createTournament(
+            @Valid @RequestBody TournamentRequest tournament) {
 
         return tournamentService.createTournament(tournament);
     }
 
     @GetMapping
-    public List<Tournament> getAllTournaments() {
+    public List<TournamentResponse> getAllTournaments() {
         return tournamentService.getAllTournaments();
     }
 
     @GetMapping("/{id}")
-    public Tournament getTournamentById(@PathVariable Long id) {
+    public TournamentResponse getTournamentById(@PathVariable Long id) {
         return tournamentService.getTournamentById(id);
     }
     
     @PutMapping("/{id}")
-    public Tournament updateTournament(
+    public TournamentResponse updateTournament(
             @PathVariable Long id,
-            @Valid @RequestBody Tournament tournament) {
+            @Valid @RequestBody TournamentRequest tournament) {
 
         return tournamentService.updateTournament(id, tournament);
     }

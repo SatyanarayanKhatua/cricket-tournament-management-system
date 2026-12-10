@@ -32,6 +32,15 @@ public class InningsResponse {
     
     // Display overs in cricket notation: 0.1, 1.4, 2.0
     private String oversCompleted;
+    private boolean declared;
+
+    public boolean isDeclared() {
+        return declared;
+    }
+
+    public void setDeclared(boolean declared) {
+        this.declared = declared;
+    }
 
     // Second-innings chase statistics
     private Integer target;

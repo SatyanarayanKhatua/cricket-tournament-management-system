@@ -42,7 +42,8 @@ public class TeamService {
                         teamName, tournamentId);
 
         if (teamExists) {
-            throw new IllegalArgumentException(
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
                     "A team with this name already exists in the tournament");
         }
 

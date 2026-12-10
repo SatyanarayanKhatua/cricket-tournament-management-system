@@ -1,5 +1,7 @@
 package com.cricket.tournament.service;
 
+import com.cricket.tournament.enums.InningsStatus;
+
 import com.cricket.tournament.dto.BallDeliveryRequest;
 
 import com.cricket.tournament.dto.BallDeliveryResponse;
@@ -15,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Locale;
 import com.cricket.tournament.dto.BowlerFiguresResponse;
 @Service
@@ -52,7 +55,7 @@ public class BallDeliveryService {
                                 "Innings not found with ID: " + inningsId));
 
         // 2. Only an active innings can receive deliveries.
-        if (!"IN_PROGRESS".equalsIgnoreCase(innings.getStatus())) {
+        if (innings.getStatus() != InningsStatus.IN_PROGRESS) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Cannot record a delivery because the innings is not in progress");
@@ -370,28 +373,36 @@ public class BallDeliveryService {
                 && innings.getLegalBalls()
                         >= innings.getOversLimit() * 6;
 
-        boolean wicketsFinished = innings.getWickets() >= 10;
+        boolean wicketsFinished = innings.getWickets() >= Innings.MAX_WICKETS;
 
         boolean targetReached = false;
 
-        // During innings 2, calculate the target from innings 1.
-        if (innings.getInningsNumber() == 2) {
+        // Chasing innings: the second innings of a limited-overs match, or
+        // the fourth innings of a Test, ends as soon as the target is passed.
+        boolean testMatch = "TEST".equalsIgnoreCase(
+                innings.getMatch().getFormat());
 
-            Innings firstInnings = inningsRepository
+        if ((!testMatch && innings.getInningsNumber() == 2)
+                || (testMatch && innings.getInningsNumber() == 4)) {
+
+            List<Innings> matchInnings = inningsRepository
                     .findByMatchIdOrderByInningsNumberAsc(
-                            innings.getMatch().getId())
-                    .stream()
-                    .filter(existing ->
-                            existing.getInningsNumber() == 1)
-                    .findFirst()
-                    .orElseThrow(() ->
-                            new ResponseStatusException(
-                                    HttpStatus.CONFLICT,
-                                    "First innings not found; cannot calculate target"));
+                            innings.getMatch().getId());
 
-            int target = firstInnings.getTotalRuns() + 1;
+            Long chasingTeamId = innings.getBattingTeam().getId();
+            int chasingScore = 0;
+            int opponentScore = 0;
 
-            targetReached = innings.getTotalRuns() >= target;
+            for (Innings existing : matchInnings) {
+                if (existing.getBattingTeam().getId().equals(chasingTeamId)) {
+                    chasingScore += existing.getTotalRuns();
+                } else {
+                    opponentScore += existing.getTotalRuns();
+                }
+            }
+
+            // The current innings is already included in chasingScore.
+            targetReached = chasingScore > opponentScore;
         }
 
      // Determine whether the innings has ended.
@@ -410,7 +421,7 @@ public class BallDeliveryService {
 
         // Mark the innings as completed when any limit is reached.
         if (inningsCompleted) {
-            innings.setStatus("COMPLETED");
+            innings.setStatus(InningsStatus.COMPLETED);
         }
         if (overFinished && !inningsCompleted) {
             innings.setBowlerSelectionRequired(true);
@@ -504,12 +515,9 @@ public class BallDeliveryService {
 
         inningsRepository.save(innings);
 
-        // Calculate the match result when the second innings finishes.
-        if (innings.getInningsNumber() == 2
-                && "COMPLETED".equalsIgnoreCase(innings.getStatus())) {
-
-            matchResultService.calculateAndSaveResult(
-                    innings.getMatch().getId());
+        // Work out the match result whenever an innings finishes.
+        if (innings.getStatus() == InningsStatus.COMPLETED) {
+            matchResultService.onInningsCompleted(innings);
         }
 
         BallDeliveryResponse response = convertToResponse(savedDelivery);
@@ -575,18 +583,12 @@ public class BallDeliveryService {
                     "Byes and leg-byes cannot be combined with bat runs");
         }
 
-        if (noBall && (bye || legBye)) {
+        // Penalty runs are awarded in multiples of five.
+        if (request.getPenaltyRuns() % 5 != 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "This MVP does not yet support byes or leg-byes on a no-ball");
+                    "Penalty runs must be a multiple of 5");
         }
-
-        if (request.getPenaltyRuns() > 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Penalty-run scoring is not yet supported by this MVP");
-        }
-
         if (request.getDismissalType() != null
                 && !request.isWicket()) {
 

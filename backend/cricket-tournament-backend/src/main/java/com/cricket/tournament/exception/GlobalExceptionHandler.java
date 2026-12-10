@@ -1,91 +1,128 @@
 package com.cricket.tournament.exception;
 
+import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+/**
+ * Converts every exception into one consistent JSON error body:
+ * {timestamp, status, error, message}.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
     private static final Logger logger =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    // Handle request validation failures.
+    private ResponseEntity<Map<String, Object>> build(
+            HttpStatus status, String message) {
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("timestamp", Instant.now().toString());
+        body.put("status", status.value());
+        body.put("error", status.getReasonPhrase());
+        body.put("message", message);
+
+        return ResponseEntity.status(status).body(body);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, String>> handleValidationException(
+    public ResponseEntity<Map<String, Object>> handleValidation(
             MethodArgumentNotValidException exception) {
 
         String message = exception.getBindingResult()
-                .getFieldErrors()
+                .getAllErrors()
                 .stream()
-                .findFirst()
                 .map(error -> error.getDefaultMessage())
+                .sorted()
+                .findFirst()
                 .orElse("Invalid request data");
 
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of(
-                        "status", "400",
-                        "error", "Bad Request",
-                        "message", message
-                ));
+        return build(HttpStatus.BAD_REQUEST, message);
     }
 
-    // Preserve the HTTP status specified by the service.
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleUnreadable(
+            HttpMessageNotReadableException exception) {
+
+        return build(HttpStatus.BAD_REQUEST,
+                "Malformed or unreadable request body");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, Object>> handleTypeMismatch(
+            MethodArgumentTypeMismatchException exception) {
+
+        return build(HttpStatus.BAD_REQUEST,
+                "Invalid value for parameter '" + exception.getName() + "'");
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(
+            ResourceNotFoundException exception) {
+
+        return build(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Map<String, String>> handleResponseStatusException(
+    public ResponseEntity<Map<String, Object>> handleResponseStatus(
             ResponseStatusException exception) {
 
         HttpStatus status = HttpStatus.valueOf(
-                exception.getStatusCode().value()
-        );
+                exception.getStatusCode().value());
 
-        String message = exception.getReason() != null
+        return build(status, exception.getReason() != null
                 ? exception.getReason()
-                : "Request could not be processed";
-
-        return ResponseEntity.status(status)
-                .body(Map.of(
-                        "status", String.valueOf(status.value()),
-                        "error", status.getReasonPhrase(),
-                        "message", message
-                ));
+                : "Request could not be processed");
     }
 
-    // Handle invalid arguments as a client-side conflict.
+    // Business-rule validation failures from services.
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, String>> handleIllegalArgument(
+    public ResponseEntity<Map<String, Object>> handleIllegalArgument(
             IllegalArgumentException exception) {
 
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of(
-                        "status", "409",
-                        "error", "Conflict",
-                        "message", exception.getMessage() != null
-                                ? exception.getMessage()
-                                : "Invalid argument"
-                ));
+        return build(HttpStatus.BAD_REQUEST,
+                exception.getMessage() != null
+                        ? exception.getMessage()
+                        : "Invalid argument");
     }
 
-    // Fallback handler for unexpected runtime exceptions.
-    @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Map<String, String>> handleRuntimeException(
-            RuntimeException exception) {
+    // Unique / foreign-key violations (duplicate team name, delete with children).
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleIntegrity(
+            DataIntegrityViolationException exception) {
 
-        logger.error("Unexpected runtime exception occurred", exception);
+        logger.warn("Data integrity violation", exception);
 
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of(
-                        "status", "500",
-                        "error", "Internal Server Error",
-                        "message", "An unexpected error occurred"
-                ));
+        return build(HttpStatus.CONFLICT,
+                "The operation conflicts with existing data "
+                        + "(duplicate value or record still in use)");
     }
-    
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> handleUnexpected(
+            Exception exception) throws Exception {
+
+        // Let Spring handle framework exceptions (404 route, 405, 415 ...).
+        if (exception instanceof org.springframework.web.ErrorResponse) {
+            throw exception;
+        }
+
+        logger.error("Unexpected exception occurred", exception);
+
+        return build(HttpStatus.INTERNAL_SERVER_ERROR,
+                "An unexpected error occurred");
+    }
 }
-

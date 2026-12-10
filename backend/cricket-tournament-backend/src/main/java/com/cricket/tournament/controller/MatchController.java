@@ -49,6 +49,20 @@ public class MatchController {
         return matchService.getMatchById(matchId);
     }
     
+    // FR-21: update configurable rules before the match starts
+    @PatchMapping("/matches/{matchId}/rules")
+    public MatchResponse updateRules(
+            @PathVariable Long matchId,
+            @Valid @RequestBody com.cricket.tournament.dto.MatchRulesRequest request) {
+        return matchService.updateRules(matchId, request);
+    }
+
+    // End a Test match as a draw (time ran out).
+    @PostMapping("/matches/{matchId}/draw")
+    public MatchResponse declareDraw(@PathVariable Long matchId) {
+        return matchService.declareDraw(matchId);
+    }
+
  // Optional: Reduce overs due to rain, bad light, or another interruption
     @PatchMapping("/matches/{matchId}/overs")
     public MatchResponse reviseOvers(

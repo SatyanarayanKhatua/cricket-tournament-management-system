@@ -1,0 +1,31 @@
+package com.cricket.tournament.dto;
+
+import java.time.LocalDate;
+
+import com.cricket.tournament.entity.Tournament;
+
+public class TournamentResponse {
+
+    private final Long id;
+    private final String name;
+    private final String location;
+    private final String format;
+    private final LocalDate startDate;
+    private final LocalDate endDate;
+
+    public TournamentResponse(Tournament tournament) {
+        this.id = tournament.getId();
+        this.name = tournament.getName();
+        this.location = tournament.getLocation();
+        this.format = tournament.getFormat();
+        this.startDate = tournament.getStartDate();
+        this.endDate = tournament.getEndDate();
+    }
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+    public String getLocation() { return location; }
+    public String getFormat() { return format; }
+    public LocalDate getStartDate() { return startDate; }
+    public LocalDate getEndDate() { return endDate; }
+}

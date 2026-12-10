@@ -2,58 +2,87 @@ package com.cricket.tournament.service;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import com.cricket.tournament.dto.TournamentRequest;
+import com.cricket.tournament.dto.TournamentResponse;
 import com.cricket.tournament.entity.Tournament;
-import com.cricket.tournament.repository.TournamentRepository;
 import com.cricket.tournament.exception.ResourceNotFoundException;
+import com.cricket.tournament.repository.MatchRepository;
+import com.cricket.tournament.repository.TeamRepository;
+import com.cricket.tournament.repository.TournamentRepository;
 
 @Service
 public class TournamentService {
 
     private final TournamentRepository tournamentRepository;
+    private final TeamRepository teamRepository;
+    private final MatchRepository matchRepository;
 
-    public TournamentService(TournamentRepository tournamentRepository) {
+    public TournamentService(
+            TournamentRepository tournamentRepository,
+            TeamRepository teamRepository,
+            MatchRepository matchRepository) {
         this.tournamentRepository = tournamentRepository;
+        this.teamRepository = teamRepository;
+        this.matchRepository = matchRepository;
     }
 
-    public Tournament createTournament(Tournament tournament) {
-        return tournamentRepository.save(tournament);
+    @Transactional
+    public TournamentResponse createTournament(TournamentRequest request) {
+        Tournament tournament = new Tournament();
+        apply(tournament, request);
+        return new TournamentResponse(tournamentRepository.save(tournament));
     }
 
-    public List<Tournament> getAllTournaments() {
-        return tournamentRepository.findAll();
+    @Transactional(readOnly = true)
+    public List<TournamentResponse> getAllTournaments() {
+        return tournamentRepository.findAll().stream()
+                .map(TournamentResponse::new)
+                .toList();
     }
 
-    public Tournament getTournamentById(Long id) {
-        return tournamentRepository.findById(id)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Tournament not found with ID: " + id));
+    @Transactional(readOnly = true)
+    public TournamentResponse getTournamentById(Long id) {
+        return new TournamentResponse(find(id));
     }
-    public Tournament updateTournament(Long id, Tournament updatedTournament) {
 
-        Tournament existingTournament = tournamentRepository.findById(id)
-        		.orElseThrow(() ->
-                new ResourceNotFoundException(
-                        "Tournament not found with ID: " + id));
-        
-        existingTournament.setName(updatedTournament.getName());
-        existingTournament.setLocation(updatedTournament.getLocation());
-        existingTournament.setFormat(updatedTournament.getFormat());
-        existingTournament.setStartDate(updatedTournament.getStartDate());
-        existingTournament.setEndDate(updatedTournament.getEndDate());
-
-        return tournamentRepository.save(existingTournament);
+    @Transactional
+    public TournamentResponse updateTournament(
+            Long id, TournamentRequest request) {
+        Tournament tournament = find(id);
+        apply(tournament, request);
+        return new TournamentResponse(tournamentRepository.save(tournament));
     }
+
+    @Transactional
     public void deleteTournament(Long id) {
+        Tournament tournament = find(id);
 
-        Tournament existingTournament = tournamentRepository.findById(id)
-        		.orElseThrow(() ->
-                new ResourceNotFoundException(
-                        "Tournament not found with ID: " + id));
+        if (teamRepository.existsByTournamentId(id)
+                || matchRepository.existsByTournamentId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete a tournament that still has teams or matches");
+        }
 
-        tournamentRepository.delete(existingTournament);
+        tournamentRepository.delete(tournament);
     }
-    
+
+    private Tournament find(Long id) {
+        return tournamentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Tournament not found with ID: " + id));
+    }
+
+    private void apply(Tournament tournament, TournamentRequest request) {
+        tournament.setName(request.getName().trim());
+        tournament.setLocation(request.getLocation().trim());
+        tournament.setFormat(request.getFormat().trim().toUpperCase());
+        tournament.setStartDate(request.getStartDate());
+        tournament.setEndDate(request.getEndDate());
+    }
 }

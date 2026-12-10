@@ -9,6 +9,8 @@ import com.cricket.tournament.entity.Match;
 public interface MatchRepository extends JpaRepository<Match, Long> {
 
     // Find all matches in a tournament
+    boolean existsByTournamentId(Long tournamentId);
+
     List<Match> findByTournamentId(Long tournamentId);
 
     // Find all matches involving a particular team

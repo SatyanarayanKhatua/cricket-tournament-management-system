@@ -1,5 +1,8 @@
 package com.cricket.tournament.service;
 
+import com.cricket.tournament.enums.MatchStatus;
+import com.cricket.tournament.enums.InningsStatus;
+
 import com.cricket.tournament.dto.InningsRequest;
 import com.cricket.tournament.entity.Player;
 import com.cricket.tournament.repository.PlayerRepository;
@@ -25,19 +28,22 @@ public class InningsService {
     private final TeamRepository teamRepository;
     private final PlayerRepository playerRepository;
     private final BallDeliveryRepository deliveryRepository;
+    private final MatchResultService matchResultService;
 
     public InningsService(
             InningsRepository inningsRepository,
             MatchRepository matchRepository,
             TeamRepository teamRepository,
             PlayerRepository playerRepository,
-            BallDeliveryRepository deliveryRepository) {
+            BallDeliveryRepository deliveryRepository,
+            MatchResultService matchResultService) {
 
         this.inningsRepository = inningsRepository;
         this.matchRepository = matchRepository;
         this.teamRepository = teamRepository;
         this.playerRepository = playerRepository;
         this.deliveryRepository = deliveryRepository;
+        this.matchResultService = matchResultService;
     }
 
     @Transactional
@@ -51,8 +57,8 @@ public class InningsService {
                                 "Match not found with ID: " + matchId));
 
         // Do not start an innings for a completed or cancelled match.
-        if ("COMPLETED".equalsIgnoreCase(match.getStatus())
-                || "CANCELLED".equalsIgnoreCase(match.getStatus())) {
+        if (match.getStatus() == MatchStatus.COMPLETED
+                || match.getStatus() == MatchStatus.CANCELLED) {
 
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -65,6 +71,12 @@ public class InningsService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Innings number must be between 1 and 4");
+        }
+
+        if (!"TEST".equalsIgnoreCase(match.getFormat()) && inningsNumber > 2) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Limited-overs matches have only two innings");
         }
 
 
@@ -180,8 +192,7 @@ public class InningsService {
                         "The bowling team must be the previous innings' batting team");
             }
 
-            if (!"COMPLETED".equalsIgnoreCase(
-                    previousInnings.getStatus())) {
+            if (previousInnings.getStatus() != InningsStatus.COMPLETED) {
 
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT,
@@ -198,8 +209,7 @@ public class InningsService {
                         .findByMatchIdOrderByInningsNumberAsc(matchId)
                         .stream()
                         .anyMatch(existing ->
-                                "IN_PROGRESS".equalsIgnoreCase(
-                                        existing.getStatus()));
+                                InningsStatus.IN_PROGRESS == existing.getStatus());
 
         if (unfinishedInningsExists) {
             throw new ResponseStatusException(
@@ -220,7 +230,9 @@ public class InningsService {
         innings.setTotalRuns(0);
         innings.setWickets(0);
         innings.setLegalBalls(0);
-        innings.setStatus("IN_PROGRESS");
+        innings.setStatus(InningsStatus.IN_PROGRESS);
+        // The opening bowler must be chosen before the first delivery.
+        innings.setBowlerSelectionRequired(true);
 
         // Test matches have no fixed innings overs limit in this MVP.
         if ("TEST".equalsIgnoreCase(match.getFormat())) {
@@ -240,7 +252,7 @@ public class InningsService {
         Innings savedInnings = inningsRepository.save(innings);
 
         // Mark the match as live.
-        match.setStatus("LIVE");
+        match.setStatus(MatchStatus.LIVE);
         matchRepository.save(match);
 
         return convertToResponse(savedInnings);
@@ -283,7 +295,7 @@ public class InningsService {
                         new ResourceNotFoundException(
                                 "Innings not found with ID: " + inningsId));
 
-        if (!"IN_PROGRESS".equalsIgnoreCase(innings.getStatus())) {
+        if (innings.getStatus() != InningsStatus.IN_PROGRESS) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Opening batters can only be assigned to an innings in progress");
@@ -327,6 +339,42 @@ public class InningsService {
         return convertToResponse(inningsRepository.save(innings));
     }
 
+
+    // Declare an innings closed (Test matches only).
+    @Transactional
+    public InningsResponse declareInnings(Long inningsId) {
+
+        Innings innings = inningsRepository.findById(inningsId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Innings not found with ID: " + inningsId));
+
+        if (!"TEST".equalsIgnoreCase(innings.getMatch().getFormat())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only Test match innings can be declared");
+        }
+
+        if (innings.getStatus() != InningsStatus.IN_PROGRESS) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only an innings in progress can be declared");
+        }
+
+        if (innings.getInningsNumber() == 4) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "The fourth innings cannot be declared");
+        }
+
+        innings.setDeclared(true);
+        innings.setStatus(InningsStatus.COMPLETED);
+        innings.setBowlerSelectionRequired(false);
+        inningsRepository.save(innings);
+
+        matchResultService.onInningsCompleted(innings);
+
+        return convertToResponse(innings);
+    }
     private boolean deliveryExistsForInnings(Long inningsId) {
         return deliveryRepository.existsByInningsIdAndDeliveryNumberGreaterThan(
                 inningsId, 0);
@@ -365,7 +413,8 @@ public class InningsService {
         response.setWickets(innings.getWickets());
         response.setLegalBalls(innings.getLegalBalls());
         response.setOversLimit(innings.getOversLimit());
-        response.setStatus(innings.getStatus());
+        response.setStatus(innings.getStatus().name());
+        response.setDeclared(innings.isDeclared());
 
         // Display completed overs in cricket notation
         int legalBalls = innings.getLegalBalls();
@@ -378,7 +427,35 @@ public class InningsService {
         );
 
         // Calculate chase statistics only for the second innings
-        if (innings.getInningsNumber() == 2) {
+        if (innings.getOversLimit() == null
+                && innings.getInningsNumber() == 4) {
+
+            // Test match fourth innings: runs needed to overtake the opponent.
+            Long teamId = innings.getBattingTeam().getId();
+            int own = 0;
+            int opponent = 0;
+
+            for (Innings existing : inningsRepository
+                    .findByMatchIdOrderByInningsNumberAsc(
+                            innings.getMatch().getId())) {
+                if (existing.getInningsNumber() == 4) {
+                    continue;
+                }
+                if (existing.getBattingTeam().getId().equals(teamId)) {
+                    own += existing.getTotalRuns();
+                } else {
+                    opponent += existing.getTotalRuns();
+                }
+            }
+
+            int target = opponent - own + 1;
+
+            response.setTarget(target);
+            response.setRunsLeft(Math.max(0, target - innings.getTotalRuns()));
+        }
+
+        if (innings.getOversLimit() != null
+                && innings.getInningsNumber() == 2) {
 
             Match match = innings.getMatch();
 

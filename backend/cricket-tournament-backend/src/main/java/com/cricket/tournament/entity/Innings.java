@@ -2,6 +2,9 @@ package com.cricket.tournament.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import com.cricket.tournament.enums.InningsStatus;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -22,6 +25,9 @@ import jakarta.persistence.UniqueConstraint;
     }
 )
 public class Innings {
+
+    // Standard 11-a-side innings ends when 10 wickets have fallen.
+    public static final int MAX_WICKETS = 10;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,8 +62,9 @@ public class Innings {
     // Null means there is no fixed overs limit, as in Test cricket.
     private Integer oversLimit;
 
-    @Column(nullable = false)
-    private String status = "NOT_STARTED";
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private InningsStatus status = InningsStatus.NOT_STARTED;
     
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "striker_id")
@@ -74,10 +81,21 @@ public class Innings {
     @Column(name = "next_delivery_number", nullable = false)
     private int nextDeliveryNumber = 1;
     
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean declared = false;
+
     @Column(name = "bowler_selection_required", nullable = false)
     private boolean bowlerSelectionRequired = false;
 
     public Innings() {
+    }
+
+    public boolean isDeclared() {
+        return declared;
+    }
+
+    public void setDeclared(boolean declared) {
+        this.declared = declared;
     }
 
     public Long getId() {
@@ -148,11 +166,11 @@ public class Innings {
         this.oversLimit = oversLimit;
     }
 
-    public String getStatus() {
+    public InningsStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(InningsStatus status) {
         this.status = status;
     }
     

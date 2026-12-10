@@ -4,6 +4,10 @@ import java.time.LocalDateTime;
 import jakarta.persistence.Column;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import com.cricket.tournament.enums.MatchStatus;
+import com.cricket.tournament.enums.ResultType;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -36,8 +40,9 @@ public class Match {
     @NotNull(message = "Match date and time are required")
     private LocalDateTime matchDateTime;
 
-    @NotBlank(message = "Match status is required")
-    private String status = "SCHEDULED";
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private MatchStatus status = MatchStatus.SCHEDULED;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "tournament_id", nullable = false)
@@ -61,13 +66,49 @@ public class Match {
     @JoinColumn(name = "winner_team_id")
     private Team winner;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "result_type", length = 50)
-    private String resultType;
+    private ResultType resultType;
 
     @Column(name = "result_summary", length = 255)
     private String resultSummary;
 
+    // FR-21: configurable rules, locked once the match leaves SCHEDULED
+    @Column(name = "max_overs_per_bowler")
+    private Integer maxOversPerBowler;
+
+    @Column(name = "consecutive_over_restriction", nullable = false,
+            columnDefinition = "boolean default true")
+    private boolean consecutiveOverRestriction = true;
+
+    @Column(name = "custom_rules", length = 500)
+    private String customRules;
+
     public Match() {
+    }
+
+    public Integer getMaxOversPerBowler() {
+        return maxOversPerBowler;
+    }
+
+    public void setMaxOversPerBowler(Integer maxOversPerBowler) {
+        this.maxOversPerBowler = maxOversPerBowler;
+    }
+
+    public boolean isConsecutiveOverRestriction() {
+        return consecutiveOverRestriction;
+    }
+
+    public void setConsecutiveOverRestriction(boolean consecutiveOverRestriction) {
+        this.consecutiveOverRestriction = consecutiveOverRestriction;
+    }
+
+    public String getCustomRules() {
+        return customRules;
+    }
+
+    public void setCustomRules(String customRules) {
+        this.customRules = customRules;
     }
 
     public Long getId() {
@@ -106,11 +147,11 @@ public class Match {
         this.matchDateTime = matchDateTime;
     }
 
-    public String getStatus() {
+    public MatchStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(MatchStatus status) {
         this.status = status;
     }
 
@@ -170,11 +211,11 @@ public class Match {
         this.winner = winner;
     }
 
-    public String getResultType() {
+    public ResultType getResultType() {
         return resultType;
     }
 
-    public void setResultType(String resultType) {
+    public void setResultType(ResultType resultType) {
         this.resultType = resultType;
     }
 

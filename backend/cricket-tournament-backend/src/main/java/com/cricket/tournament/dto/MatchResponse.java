@@ -29,7 +29,35 @@ public class MatchResponse {
     private String resultType;
     private String resultSummary;
 
+    private Integer maxOversPerBowler;
+    private boolean consecutiveOverRestriction;
+    private String customRules;
+
     public MatchResponse() {
+    }
+
+    public Integer getMaxOversPerBowler() {
+        return maxOversPerBowler;
+    }
+
+    public void setMaxOversPerBowler(Integer maxOversPerBowler) {
+        this.maxOversPerBowler = maxOversPerBowler;
+    }
+
+    public boolean isConsecutiveOverRestriction() {
+        return consecutiveOverRestriction;
+    }
+
+    public void setConsecutiveOverRestriction(boolean consecutiveOverRestriction) {
+        this.consecutiveOverRestriction = consecutiveOverRestriction;
+    }
+
+    public String getCustomRules() {
+        return customRules;
+    }
+
+    public void setCustomRules(String customRules) {
+        this.customRules = customRules;
     }
 
     public MatchResponse(
