@@ -1,6 +1,7 @@
 package com.cricket.tournament.service;
 
 import com.cricket.tournament.enums.InningsStatus;
+import com.cricket.tournament.util.FreeHit;
 import com.cricket.tournament.util.TargetCalculator;
 
 import com.cricket.tournament.dto.BallDeliveryRequest;
@@ -24,17 +25,34 @@ import com.cricket.tournament.dto.BowlerFiguresResponse;
 @Service
 public class BallDeliveryService {
 
+    private static final java.util.Set<String> WIDE_DISMISSALS =
+            java.util.Set.of("RUN_OUT", "STUMPED", "HIT_WICKET");
+    private static final java.util.Set<String> NO_BALL_DISMISSALS =
+            java.util.Set.of("RUN_OUT", "OBSTRUCTING_THE_FIELD", "HIT_THE_BALL_TWICE");
+    private static final java.util.Set<String> FREE_HIT_DISMISSALS = NO_BALL_DISMISSALS;
+    private static final java.util.Set<String> STRIKER_ONLY_DISMISSALS =
+            java.util.Set.of("BOWLED", "CAUGHT", "LBW", "STUMPED", "HIT_WICKET", "HIT_THE_BALL_TWICE");
+
     private final BallDeliveryRepository deliveryRepository;
     private final InningsRepository inningsRepository;
     private final PlayerRepository playerRepository;
     private final MatchResultService matchResultService;
-
+    private final StandingsService standingsService;
+    private final MatchSetupService matchSetupService;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public BallDeliveryService(
             BallDeliveryRepository deliveryRepository,
             InningsRepository inningsRepository,
             PlayerRepository playerRepository,
-            MatchResultService matchResultService) {
+            MatchResultService matchResultService,
+            StandingsService standingsService,
+            MatchSetupService matchSetupService,
+            org.springframework.context.ApplicationEventPublisher events) {
+
+        this.events = events;
+        this.matchSetupService = matchSetupService;
+        this.standingsService = standingsService;
 
         this.deliveryRepository = deliveryRepository;
         this.inningsRepository = inningsRepository;
@@ -170,6 +188,28 @@ public class BallDeliveryService {
                      "Unsupported dismissal type: " + dismissalType);
          }
 
+         // Free hit: only run out, obstructing the field and hitting the
+         // ball twice are possible dismissals.
+         if (!"TEST".equalsIgnoreCase(innings.getMatch().getFormat())
+                 && FreeHit.isActive(deliveryRepository
+                         .findByInningsIdOrderByDeliveryNumberAsc(inningsId))
+                 && !FREE_HIT_DISMISSALS.contains(dismissalType)) {
+
+             throw new ResponseStatusException(
+                     HttpStatus.BAD_REQUEST,
+                     "Free hit: only run out, obstructing the field or hit the ball twice are possible");
+         }
+
+         // Bowled, caught, lbw, stumped, hit wicket and hit-the-ball-twice
+         // can only dismiss the batter facing the ball.
+         if (STRIKER_ONLY_DISMISSALS.contains(dismissalType)
+                 && !dismissedPlayer.getId().equals(striker.getId())) {
+
+             throw new ResponseStatusException(
+                     HttpStatus.BAD_REQUEST,
+                     dismissalType + " can only dismiss the striker");
+         }
+
          if (requiresFielder(dismissalType)
                  && request.getFielderId() == null) {
 
@@ -195,6 +235,8 @@ public class BallDeliveryService {
          if (request.getIncomingBatterId() != null) {
 
              incomingBatter = findPlayer(request.getIncomingBatterId());
+             matchSetupService.requireInPlayingXi(
+                     innings.getMatch().getId(), incomingBatter);
 
              // Incoming batter must belong to the batting team.
              if (!incomingBatter.getTeam().getId()
@@ -519,9 +561,198 @@ public class BallDeliveryService {
                 overFinished && !inningsCompleted
         );
 
+        events.publishEvent(new MatchChangedEvent(innings.getMatch().getId()));
+
         return response;
         
     	}
+
+    /**
+     * A batter leaves the crease between balls: retired hurt (may return
+     * later, not a wicket) or retired out (counts as a wicket).
+     */
+    @Transactional
+    public BallDeliveryResponse retireBatter(Long inningsId,
+            com.cricket.tournament.dto.RetireRequest request) {
+
+        Innings innings = inningsRepository.findById(inningsId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Innings not found with ID: " + inningsId));
+
+        if (innings.getStatus() != InningsStatus.IN_PROGRESS) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A batter can only retire during an innings in progress");
+        }
+        if (innings.getCurrentBowler() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Select the bowler before recording a retirement");
+        }
+
+        String type = request.getType().trim().toUpperCase(Locale.ROOT);
+        if (!type.equals("RETIRED_HURT") && !type.equals("RETIRED_OUT")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Type must be RETIRED_HURT or RETIRED_OUT");
+        }
+
+        Player striker = innings.getStriker();
+        Player nonStriker = innings.getNonStriker();
+        Player batter = findPlayer(request.getBatterId());
+
+        boolean wasStriker = batter.getId().equals(striker.getId());
+        if (!wasStriker && !batter.getId().equals(nonStriker.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Only a batter at the crease can retire");
+        }
+
+        boolean teamWicket = type.equals("RETIRED_OUT");
+        boolean innsEnds = teamWicket
+                && innings.getWickets() + 1 >= innings.maxWickets();
+
+        Player incoming = null;
+        if (!innsEnds) {
+            if (request.getIncomingBatterId() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Incoming batter ID is required because the innings continues");
+            }
+            incoming = findPlayer(request.getIncomingBatterId());
+            matchSetupService.requireInPlayingXi(
+                    innings.getMatch().getId(), incoming);
+            if (!incoming.getTeam().getId().equals(innings.getBattingTeam().getId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Incoming batter must belong to the batting team");
+            }
+            if (incoming.getId().equals(striker.getId())
+                    || incoming.getId().equals(nonStriker.getId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Incoming batter is already at the crease");
+            }
+            Long incomingId = incoming.getId();
+            boolean dismissedBefore = deliveryRepository
+                    .findByInningsIdOrderByDeliveryNumberAsc(inningsId).stream()
+                    .anyMatch(d -> d.getDismissedPlayer() != null
+                            && d.getDismissedPlayer().getId().equals(incomingId)
+                            && !"RETIRED_HURT".equalsIgnoreCase(d.getDismissalType()));
+            if (dismissedBefore) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "A previously dismissed batter cannot return to the crease");
+            }
+        }
+
+        BallDelivery event = new BallDelivery();
+        event.setInnings(innings);
+        event.setDeliveryNumber(innings.getNextDeliveryNumber());
+        event.setStriker(striker);
+        event.setNonStriker(nonStriker);
+        event.setBowler(innings.getCurrentBowler());
+        event.setStrikerBefore(striker);
+        event.setNonStrikerBefore(nonStriker);
+        event.setBowlerBefore(innings.getCurrentBowler());
+        event.setLegalBallsBefore(innings.getLegalBalls());
+        event.setLegalDelivery(false);
+        event.setDead(true);
+        event.setWicket(true);
+        event.setDismissalType(type);
+        event.setDismissedPlayer(batter);
+        event.setBowlerWicket(false);
+        event.setCommentary(request.getCommentary());
+        BallDelivery saved = deliveryRepository.save(event);
+
+        innings.setNextDeliveryNumber(innings.getNextDeliveryNumber() + 1);
+
+        if (teamWicket) {
+            innings.setWickets(innings.getWickets() + 1);
+        }
+
+        if (innsEnds) {
+            innings.setStatus(InningsStatus.COMPLETED);
+        } else if (wasStriker) {
+            innings.setStriker(incoming);
+        } else {
+            innings.setNonStriker(incoming);
+        }
+
+        inningsRepository.save(innings);
+
+        if (innings.getStatus() == InningsStatus.COMPLETED) {
+            matchResultService.onInningsCompleted(innings);
+        }
+
+        events.publishEvent(new MatchChangedEvent(innings.getMatch().getId()));
+
+        return convertToResponse(saved);
+    }
+
+    /**
+     * Removes the most recent delivery (or retirement) of the latest innings,
+     * restoring batters, bowler, totals and wickets. If that ball had ended
+     * the innings or the match, both are reopened and the standings rebuilt.
+     * To correct a wrongly entered ball: undo it, then enter it again.
+     */
+    @Transactional
+    public BallDeliveryResponse undoLastDelivery(Long inningsId) {
+
+        Innings innings = inningsRepository.findById(inningsId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Innings not found with ID: " + inningsId));
+
+        var match = innings.getMatch();
+
+        boolean latest = inningsRepository
+                .findByMatchIdOrderByInningsNumberAsc(match.getId()).stream()
+                .noneMatch(i -> i.getInningsNumber() > innings.getInningsNumber());
+        if (!latest) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only the latest innings can be corrected");
+        }
+        if (innings.isDeclared()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A declared innings cannot be corrected");
+        }
+        if (match.getStatus() == com.cricket.tournament.enums.MatchStatus.CANCELLED
+                || match.getResultType() == com.cricket.tournament.enums.ResultType.DRAW) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A cancelled or drawn match cannot be corrected");
+        }
+
+        BallDelivery last = deliveryRepository
+                .findTopByInningsIdOrderByDeliveryNumberDesc(inningsId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "There are no deliveries to undo in this innings"));
+
+        BallDeliveryResponse removed = convertToResponse(last);
+
+        boolean reopenMatch = match.getStatus()
+                == com.cricket.tournament.enums.MatchStatus.COMPLETED;
+        if (reopenMatch) {
+            match.setStatus(com.cricket.tournament.enums.MatchStatus.LIVE);
+            match.setWinner(null);
+            match.setResultType(null);
+            match.setResultSummary(null);
+        }
+
+        innings.setStriker(last.getStrikerBefore());
+        innings.setNonStriker(last.getNonStrikerBefore());
+        innings.setCurrentBowler(last.getBowlerBefore());
+        innings.setLegalBalls(last.getLegalBallsBefore());
+        innings.setTotalRuns(innings.getTotalRuns() - last.getTotalRuns());
+        if (last.isWicket() && countsAsTeamWicket(last.getDismissalType())) {
+            innings.setWickets(innings.getWickets() - 1);
+        }
+        innings.setNextDeliveryNumber(last.getDeliveryNumber());
+        innings.setBowlerSelectionRequired(false);
+        innings.setStatus(InningsStatus.IN_PROGRESS);
+
+        deliveryRepository.delete(last);
+        inningsRepository.save(innings);
+
+        if (reopenMatch) {
+            standingsService.recalculate(match.getTournament().getId());
+        }
+
+        events.publishEvent(new MatchChangedEvent(match.getId()));
+
+        return removed;
+    }
 
     private Player findPlayer(Long playerId) {
         if (playerId == null) {
@@ -596,14 +827,22 @@ public class BallDeliveryService {
                     "Dismissed player ID is required for a wicket");
         }
 
-        if (request.isWicket()
-                && (wide || noBall)
-                && !"RUN_OUT".equalsIgnoreCase(
-                        request.getDismissalType())) {
+        // Which dismissals are possible on a wide or a no-ball.
+        if (request.isWicket() && request.getDismissalType() != null
+                && (wide || noBall)) {
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Only run out is supported for wickets on wides or no-balls in this MVP");
+            String type = request.getDismissalType().trim().toUpperCase(Locale.ROOT);
+
+            if (wide && !WIDE_DISMISSALS.contains(type)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "On a wide only run out, stumped or hit wicket are possible");
+            }
+            if (noBall && !NO_BALL_DISMISSALS.contains(type)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "On a no-ball only run out, obstructing the field or hit the ball twice are possible");
+            }
         }
         // Runs are not scored on a ball that ends with a non-run-out dismissal
         // (the ball is dead), so completed runs cannot be recorded with it.

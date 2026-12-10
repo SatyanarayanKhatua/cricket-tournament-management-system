@@ -23,6 +23,12 @@ public final class TargetCalculator {
 
     /** Score at which the second innings ties. */
     public static int par(Innings first, Innings second) {
+        // A target supplied by the umpires (official DLS) always wins.
+        Integer manual = second.getMatch().getRevisedTarget();
+        if (manual != null && second.getInningsNumber() == 2 && !second.isSuperOver()) {
+            return manual - 1;
+        }
+
         Integer overs1 = first.getOversLimit();
         Integer overs2 = second.getOversLimit();
 

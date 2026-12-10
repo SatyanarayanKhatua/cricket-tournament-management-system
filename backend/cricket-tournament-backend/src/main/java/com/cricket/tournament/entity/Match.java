@@ -84,6 +84,53 @@ public class Match {
     @Column(name = "custom_rules", length = 500)
     private String customRules;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20) default 'LEAGUE'")
+    private com.cricket.tournament.enums.MatchStage stage =
+            com.cricket.tournament.enums.MatchStage.LEAGUE;
+
+    // Test matches: length in days (1-5), and where the match has got to.
+    private Integer scheduledDays;
+
+    @Column(name = "current_day", nullable = false, columnDefinition = "integer default 1")
+    private int currentDay = 1;
+
+    @Column(name = "current_session", nullable = false, columnDefinition = "integer default 1")
+    private int currentSession = 1;
+
+    // Target set by the umpires (e.g. from official DLS software) for the chase.
+    private Integer revisedTarget;
+
+    public com.cricket.tournament.enums.MatchStage getStage() { return stage; }
+    public void setStage(com.cricket.tournament.enums.MatchStage stage) { this.stage = stage; }
+    public Integer getScheduledDays() { return scheduledDays; }
+    public void setScheduledDays(Integer scheduledDays) { this.scheduledDays = scheduledDays; }
+    public int getCurrentDay() { return currentDay; }
+    public void setCurrentDay(int currentDay) { this.currentDay = currentDay; }
+    public int getCurrentSession() { return currentSession; }
+    public void setCurrentSession(int currentSession) { this.currentSession = currentSession; }
+    public Integer getRevisedTarget() { return revisedTarget; }
+    public void setRevisedTarget(Integer revisedTarget) { this.revisedTarget = revisedTarget; }
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "toss_winner_team_id")
+    private Team tossWinner;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "toss_decision", length = 10)
+    private com.cricket.tournament.enums.TossDecision tossDecision;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "player_of_match_id")
+    private Player playerOfTheMatch;
+
+    public Team getTossWinner() { return tossWinner; }
+    public void setTossWinner(Team tossWinner) { this.tossWinner = tossWinner; }
+    public com.cricket.tournament.enums.TossDecision getTossDecision() { return tossDecision; }
+    public void setTossDecision(com.cricket.tournament.enums.TossDecision d) { this.tossDecision = d; }
+    public Player getPlayerOfTheMatch() { return playerOfTheMatch; }
+    public void setPlayerOfTheMatch(Player p) { this.playerOfTheMatch = p; }
+
     // Test matches: the side that led by 200+ runs made the other side follow on.
     @Column(name = "follow_on_enforced", nullable = false,
             columnDefinition = "boolean default false")

@@ -34,6 +34,16 @@ public class InningsResponse {
     private String oversCompleted;
     private boolean declared;
     private boolean superOver;
+    private boolean freeHit;
+    private String powerplay;
+    private Integer maxFieldersOutsideCircle;
+
+    public boolean isFreeHit() { return freeHit; }
+    public void setFreeHit(boolean freeHit) { this.freeHit = freeHit; }
+    public String getPowerplay() { return powerplay; }
+    public void setPowerplay(String powerplay) { this.powerplay = powerplay; }
+    public Integer getMaxFieldersOutsideCircle() { return maxFieldersOutsideCircle; }
+    public void setMaxFieldersOutsideCircle(Integer v) { this.maxFieldersOutsideCircle = v; }
 
     public boolean isSuperOver() {
         return superOver;

@@ -21,6 +21,19 @@ public class Tournament {
 	private LocalDate startDate;
 	private LocalDate endDate;
 
+    // When true the tournament ends with semi-finals/final after the league.
+    @jakarta.persistence.Column(name = "playoffs_enabled", nullable = false,
+            columnDefinition = "boolean default false")
+    private boolean playoffsEnabled = false;
+
+    public boolean isPlayoffsEnabled() {
+        return playoffsEnabled;
+    }
+
+    public void setPlayoffsEnabled(boolean playoffsEnabled) {
+        this.playoffsEnabled = playoffsEnabled;
+    }
+
     public Tournament() {
     }
 

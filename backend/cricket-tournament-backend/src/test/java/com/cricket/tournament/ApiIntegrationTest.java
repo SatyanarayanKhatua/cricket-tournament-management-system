@@ -36,6 +36,11 @@ class ApiIntegrationTest {
     private MockMvc mvc;
 
     // ---------- helpers ----------
+    private static long num(Object o) {
+        Object v = o instanceof java.util.List<?> l ? l.get(0) : o;
+        return ((Number) v).longValue();
+    }
+
     private String adminToken;
 
     private String adminAuth() throws Exception {
@@ -73,9 +78,19 @@ class ApiIntegrationTest {
         // register creates a SCORER; duplicates and bad input rejected
         String user = "scorer" + SEQ.incrementAndGet();
         String body = "{\"username\":\"" + user + "\",\"password\":\"password123\"}";
-        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
+        String reg = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.role").value("SCORER"));
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn().getResponse().getContentAsString();
+        // pending accounts cannot log in until an admin approves them
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        long userId = num(JsonPath.read(mvc.perform(get("/api/admin/users")
+                .header("Authorization", adminAuth())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(),
+                "$[?(@.username=='" + user + "')].id"));
+        send(patch("/api/admin/users/" + userId), "{\"status\":\"ACTIVE\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("SCORER"));
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
@@ -244,6 +259,8 @@ class ApiIntegrationTest {
     @Test
     void healthEndpoint() throws Exception {
         mvc.perform(get("/api/health")).andExpect(status().isOk());
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("Cricket Tournament Management API"));
     }
 
     // ---------- teams / players ----------
@@ -813,6 +830,718 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.winnerTeamId").value(t[1]))
                 .andExpect(jsonPath("$.resultType").value("WON_BY_INNINGS_AND_RUNS"))
                 .andExpect(jsonPath("$.resultSummary").value(containsString("innings and 200 runs")));
+    }
+
+    @Test
+    void adminEndpointsAreNotPublicAndTokensCanBeRefreshedAndRevoked() throws Exception {
+        // admin area is closed to anonymous callers and scorers, even for GET
+        mvc.perform(get("/api/admin/users")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/audit-logs")).andExpect(status().isUnauthorized());
+
+        String user = "tok" + SEQ.incrementAndGet();
+        send(post("/api/admin/users"), "{\"username\":\"" + user
+                + "\",\"password\":\"password123\",\"role\":\"SCORER\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("ACTIVE"));
+        String login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + user + "\",\"password\":\"password123\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String access = JsonPath.read(login, "$.accessToken");
+        String refresh = JsonPath.read(login, "$.refreshToken");
+        mvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + access))
+                .andExpect(status().isForbidden());
+
+        // a refresh token is not accepted as an access token and vice versa
+        mvc.perform(post("/api/tournaments").header("Authorization", "Bearer " + refresh)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"" + access + "\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"" + refresh + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").exists());
+
+        // logout invalidates every existing token
+        mvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + access))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + access))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"" + refresh + "\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // change password issues new tokens and revokes the old ones
+        String l2 = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + user + "\",\"password\":\"password123\"}"))
+                .andReturn().getResponse().getContentAsString();
+        String a2 = JsonPath.read(l2, "$.accessToken");
+        mvc.perform(post("/api/auth/change-password").header("Authorization", "Bearer " + a2)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"wrong-password\",\"newPassword\":\"newpassword1\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/change-password").header("Authorization", "Bearer " + a2)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"password123\",\"newPassword\":\"newpassword1\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + a2))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + user + "\",\"password\":\"newpassword1\"}"))
+                .andExpect(status().isOk());
+
+        // disabling a user takes effect immediately
+        long id = num(JsonPath.read(mvc.perform(get("/api/admin/users")
+                .header("Authorization", adminAuth())).andReturn().getResponse().getContentAsString(),
+                "$[?(@.username=='" + user + "')].id"));
+        send(patch("/api/admin/users/" + id), "{\"status\":\"DISABLED\"}").andExpect(status().isOk());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + user + "\",\"password\":\"newpassword1\"}"))
+                .andExpect(status().isForbidden());
+
+        // the last active admin cannot be removed
+        long adminId = num(JsonPath.read(mvc.perform(get("/api/admin/users")
+                .header("Authorization", adminAuth())).andReturn().getResponse().getContentAsString(),
+                "$[?(@.username=='testadmin')].id"));
+        send(patch("/api/admin/users/" + adminId), "{\"status\":\"DISABLED\"}").andExpect(status().isConflict());
+        mvc.perform(delete("/api/admin/users/" + adminId).header("Authorization", adminAuth()))
+                .andExpect(status().isConflict());
+
+        // writes are recorded in the audit log
+        mvc.perform(get("/api/admin/audit-logs").header("Authorization", adminAuth()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].method").exists());
+    }
+
+    @Test
+    void repeatedFailedLoginsAreThrottled() throws Exception {
+        String user = "brute" + SEQ.incrementAndGet();
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"username\":\"" + user + "\",\"password\":\"wrong-password\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + user + "\",\"password\":\"wrong-password\"}"))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void teamPlayerAndMatchCanBeEditedAndDeletedWithinRules() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Rho");
+        long tb = createTeam(tid, "Sigma");
+        List<Long> a = createPlayers(ta, "R");
+        List<Long> b = createPlayers(tb, "S");
+
+        // team edit: unique name within the tournament
+        send(put("/api/teams/" + ta), "{\"name\":\"Rho Royals\",\"shortName\":\"rr\",\"homeCity\":\"Pune\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Rho Royals"))
+                .andExpect(jsonPath("$.shortName").value("RR"));
+        send(put("/api/teams/" + ta), "{\"name\":\"sigma\",\"shortName\":\"rr\",\"homeCity\":\"Pune\"}")
+                .andExpect(status().isConflict());
+        send(put("/api/teams/" + ta), "{\"name\":\"\",\"shortName\":\"rr\",\"homeCity\":\"Pune\"}")
+                .andExpect(status().isBadRequest());
+        send(put("/api/teams/999999"), "{\"name\":\"x\",\"shortName\":\"x\",\"homeCity\":\"x\"}")
+                .andExpect(status().isNotFound());
+
+        // player edit and delete
+        send(put("/api/players/" + a.get(10)), "{\"name\":\"Renamed\",\"role\":\"Wicket Keeper\",\"battingStyle\":\"LEFT_HAND\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Renamed"))
+                .andExpect(jsonPath("$.role").value("WICKET_KEEPER"));
+        send(put("/api/players/" + a.get(10)), "{\"name\":\"X\",\"role\":\"Cook\",\"battingStyle\":\"LEFT_HAND\"}")
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/players/" + a.get(10)).header("Authorization", adminAuth()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/players/" + a.get(10))).andExpect(status().isNotFound());
+
+        // match edit only while scheduled
+        long match = createMatch(tid, ta, tb, "CUSTOM", 5);
+        String body = """
+                {"matchName":"Edited","format":"CUSTOM","venue":"New Ground",
+                 "matchDateTime":"%s","team1Id":%d,"team2Id":%d,"scheduledOvers":4}"""
+                .formatted(java.time.LocalDateTime.now().plusDays(3), tb, ta);
+        send(put("/api/matches/" + match), body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.matchName").value("Edited"))
+                .andExpect(jsonPath("$.scheduledOvers").value(4))
+                .andExpect(jsonPath("$.team1Id").value(tb));
+        send(put("/api/matches/" + match), body.replace("\"scheduledOvers\":4", "\"scheduledOvers\":0"))
+                .andExpect(status().isBadRequest());
+
+        // a team with matches cannot be deleted; players who played cannot be deleted
+        mvc.perform(delete("/api/teams/" + ta).header("Authorization", adminAuth()))
+                .andExpect(status().isConflict());
+        List<Long> a2 = createPlayers(ta, "R2");
+        long in1 = startInnings(match, 1, tb, ta, b.get(5), b.get(6));
+        send(put("/api/matches/" + match), body).andExpect(status().isConflict());
+        mvc.perform(delete("/api/matches/" + match).header("Authorization", adminAuth()))
+                .andExpect(status().isConflict());
+        mvc.perform(delete("/api/players/" + b.get(5)).header("Authorization", adminAuth()))
+                .andExpect(status().isConflict());
+        send(post("/api/matches/" + match + "/cancel"), null).andExpect(status().isOk());
+        mvc.perform(delete("/api/matches/" + match).header("Authorization", adminAuth()))
+                .andExpect(status().isConflict()); // it was played before being cancelled
+
+        // an unplayed match and an empty team can be deleted
+        long m2 = createMatch(tid, ta, tb, "CUSTOM", 5);
+        mvc.perform(delete("/api/matches/" + m2).header("Authorization", adminAuth()))
+                .andExpect(status().isNoContent());
+        long lone = createTeam(tid, "Lone");
+        createPlayers(lone, "LN");
+        mvc.perform(delete("/api/teams/" + lone).header("Authorization", adminAuth()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/teams/" + lone)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listEndpointsSupportOptionalPagination() throws Exception {
+        long tid = createTournament("T20");
+        for (int i = 0; i < 5; i++) {
+            createTeam(tid, "Pg" + i);
+        }
+        // no params: everything, with a total header
+        mvc.perform(get("/api/tournaments/" + tid + "/teams"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(5)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("X-Total-Count", "5"));
+        mvc.perform(get("/api/tournaments/" + tid + "/teams?page=1&size=2"))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("X-Total-Count", "5"));
+        mvc.perform(get("/api/tournaments/" + tid + "/teams?page=2&size=2"))
+                .andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get("/api/tournaments/" + tid + "/teams?page=9&size=2"))
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void freeHitAndWideNoBallDismissalRules() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Tau");
+        long tb = createTeam(tid, "Upsilon");
+        List<Long> a = createPlayers(ta, "TU");
+        List<Long> b = createPlayers(tb, "UP");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 5);
+        long in1 = startInnings(match, 1, ta, tb, a.get(5), a.get(6));
+        selectBowler(in1, b.get(0));
+        long s = a.get(5), n = a.get(6), f = b.get(2);
+        String bowled = ",\"wicket\":true,\"dismissalType\":\"BOWLED\",\"dismissedPlayerId\":" + s
+                + ",\"incomingBatterId\":" + a.get(7);
+
+        // wide: only run out / stumped / hit wicket are possible
+        ball(in1, s, n, b.get(0), ",\"wideRuns\":1" + bowled).andExpect(status().isBadRequest());
+        ball(in1, s, n, b.get(0), ",\"wideRuns\":1,\"wicket\":true,\"dismissalType\":\"CAUGHT\",\"dismissedPlayerId\":"
+                + s + ",\"fielderId\":" + f + ",\"incomingBatterId\":" + a.get(7)).andExpect(status().isBadRequest());
+        // no-ball: only run out / obstructing / hit the ball twice
+        ball(in1, s, n, b.get(0), ",\"noBallRuns\":1" + bowled).andExpect(status().isBadRequest());
+        // bowled can only dismiss the striker, never the non-striker
+        ball(in1, s, n, b.get(0), ",\"wicket\":true,\"dismissalType\":\"BOWLED\",\"dismissedPlayerId\":" + n
+                + ",\"incomingBatterId\":" + a.get(7)).andExpect(status().isBadRequest());
+
+        // stumped off a wide is a valid wicket (wide is not a legal ball)
+        ball(in1, s, n, b.get(0), ",\"wideRuns\":1,\"wicket\":true,\"dismissalType\":\"STUMPED\",\"dismissedPlayerId\":"
+                + s + ",\"fielderId\":" + f + ",\"incomingBatterId\":" + a.get(7)).andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in1))
+                .andExpect(jsonPath("$.wickets").value(1)).andExpect(jsonPath("$.legalBalls").value(0))
+                .andExpect(jsonPath("$.strikerId").value(a.get(7))).andExpect(jsonPath("$.freeHit").value(false));
+        s = a.get(7);
+
+        // a no-ball gives a free hit that survives a wide
+        ball(in1, s, n, b.get(0), ",\"noBallRuns\":1").andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in1)).andExpect(jsonPath("$.freeHit").value(true));
+        ball(in1, s, n, b.get(0), ",\"wideRuns\":1").andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in1)).andExpect(jsonPath("$.freeHit").value(true));
+        // on the free hit, bowled is rejected but run out is allowed
+        ball(in1, s, n, b.get(0), ",\"wicket\":true,\"dismissalType\":\"BOWLED\",\"dismissedPlayerId\":" + s
+                + ",\"incomingBatterId\":" + a.get(8)).andExpect(status().isBadRequest());
+        ball(in1, s, n, b.get(0), ",\"batRuns\":0,\"wicket\":true,\"dismissalType\":\"RUN_OUT\",\"dismissedPlayerId\":" + n
+                + ",\"fielderId\":" + f + ",\"incomingBatterId\":" + a.get(8)
+                + ",\"runOutEnd\":\"NON_STRIKER_END\",\"battersCrossed\":false").andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in1))
+                .andExpect(jsonPath("$.freeHit").value(false)).andExpect(jsonPath("$.wickets").value(2));
+        // the run-out non-striker (a6) is shown as out on the scorecard
+        mvc.perform(get("/api/innings/" + in1 + "/scorecard/batting"))
+                .andExpect(jsonPath("$[?(@.batterId==" + n + ")].out").value(org.hamcrest.Matchers.contains(true)))
+                .andExpect(jsonPath("$[?(@.batterId==" + n + ")].dismissalType")
+                        .value(org.hamcrest.Matchers.contains("RUN_OUT")));
+    }
+
+    @Test
+    void retirementsAndUndoRestoreTheInningsExactly() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Phi");
+        long tb = createTeam(tid, "Chi");
+        List<Long> a = createPlayers(ta, "PH");
+        List<Long> b = createPlayers(tb, "CH");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 1);
+        long in1 = startInnings(match, 1, ta, tb, a.get(5), a.get(6));
+        selectBowler(in1, b.get(0));
+        String base = "/api/matches/" + match + "/innings/" + in1;
+
+        // nothing to undo yet
+        mvc.perform(delete("/api/innings/" + in1 + "/deliveries/last").header("Authorization", adminAuth()))
+                .andExpect(status().isConflict());
+
+        // a single, then a wicket (bowled) - then undo both
+        ball(in1, a.get(5), a.get(6), b.get(0), ",\"batRuns\":1").andExpect(status().isOk());
+        ball(in1, a.get(6), a.get(5), b.get(0), ",\"wicket\":true,\"dismissalType\":\"BOWLED\",\"dismissedPlayerId\":"
+                + a.get(6) + ",\"incomingBatterId\":" + a.get(7)).andExpect(status().isOk());
+        mvc.perform(get(base)).andExpect(jsonPath("$.wickets").value(1)).andExpect(jsonPath("$.totalRuns").value(1));
+        mvc.perform(delete("/api/innings/" + in1 + "/deliveries/last").header("Authorization", adminAuth()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.wicket").value(true));
+        mvc.perform(get(base)).andExpect(jsonPath("$.wickets").value(0)).andExpect(jsonPath("$.legalBalls").value(1))
+                .andExpect(jsonPath("$.strikerId").value(a.get(6))).andExpect(jsonPath("$.nonStrikerId").value(a.get(5)));
+
+        // retired hurt: replaced at the same end, not a wicket, may return later
+        send(post("/api/innings/" + in1 + "/retire"), "{\"batterId\":" + a.get(6) + ",\"type\":\"RETIRED_HURT\",\"incomingBatterId\":" + a.get(7) + "}")
+                .andExpect(status().isOk());
+        mvc.perform(get(base)).andExpect(jsonPath("$.wickets").value(0))
+                .andExpect(jsonPath("$.strikerId").value(a.get(7))).andExpect(jsonPath("$.legalBalls").value(1));
+        mvc.perform(get("/api/innings/" + in1 + "/scorecard/batting")).andExpect(status().isOk());
+        send(post("/api/innings/" + in1 + "/retire"), "{\"batterId\":999999,\"type\":\"RETIRED_HURT\",\"incomingBatterId\":" + a.get(8) + "}")
+                .andExpect(status().is4xxClientError());
+        // the retired batter returns when a batter retires out
+        send(post("/api/innings/" + in1 + "/retire"), "{\"batterId\":" + a.get(5) + ",\"type\":\"RETIRED_OUT\",\"incomingBatterId\":" + a.get(6) + "}")
+                .andExpect(status().isOk());
+        mvc.perform(get(base)).andExpect(jsonPath("$.wickets").value(1)).andExpect(jsonPath("$.nonStrikerId").value(a.get(6)));
+        // a retired-out batter cannot come back
+        send(post("/api/innings/" + in1 + "/retire"), "{\"batterId\":" + a.get(7) + ",\"type\":\"RETIRED_HURT\",\"incomingBatterId\":" + a.get(5) + "}")
+                .andExpect(status().isBadRequest());
+        // undo the two retirements: crease and wickets are restored
+        mvc.perform(delete("/api/innings/" + in1 + "/deliveries/last").header("Authorization", adminAuth())).andExpect(status().isOk());
+        mvc.perform(delete("/api/innings/" + in1 + "/deliveries/last").header("Authorization", adminAuth())).andExpect(status().isOk());
+        mvc.perform(get(base)).andExpect(jsonPath("$.wickets").value(0))
+                .andExpect(jsonPath("$.strikerId").value(a.get(6))).andExpect(jsonPath("$.nonStrikerId").value(a.get(5)));
+
+        // finish the one-over innings and the match, then undo the winning ball
+        for (int i = 0; i < 5; i++) {
+            ball(in1, a.get(6), a.get(5), b.get(0), ",\"batRuns\":0").andExpect(status().isOk());
+        }
+        mvc.perform(get(base)).andExpect(jsonPath("$.status").value("COMPLETED"));
+        long in2 = startInnings(match, 2, tb, ta, b.get(5), b.get(6));
+        selectBowler(in2, a.get(0));
+        ball(in2, b.get(5), b.get(6), a.get(0), ",\"batRuns\":6").andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match)).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.winnerTeamId").value(tb));
+        mvc.perform(get("/api/teams/" + tb)).andExpect(jsonPath("$.matchesWon").value(1)).andExpect(jsonPath("$.points").value(2));
+
+        mvc.perform(delete("/api/innings/" + in2 + "/deliveries/last").header("Authorization", adminAuth()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match)).andExpect(jsonPath("$.status").value("LIVE"))
+                .andExpect(jsonPath("$.winnerTeamId").doesNotExist());
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in2))
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS")).andExpect(jsonPath("$.totalRuns").value(0))
+                .andExpect(jsonPath("$.legalBalls").value(0));
+        mvc.perform(get("/api/teams/" + tb)).andExpect(jsonPath("$.matchesWon").value(0))
+                .andExpect(jsonPath("$.matchesPlayed").value(0)).andExpect(jsonPath("$.points").value(0));
+        // the first innings can no longer be corrected once the second exists
+        mvc.perform(delete("/api/innings/" + in1 + "/deliveries/last").header("Authorization", adminAuth()))
+                .andExpect(status().isConflict());
+        // the corrected ball ends the match properly again
+        ball(in2, b.get(5), b.get(6), a.get(0), ",\"batRuns\":4").andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match)).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.winnerTeamId").value(tb));
+    }
+
+    private long addPlayer(long teamId, String name, String role) throws Exception {
+        return id(send(post("/api/teams/" + teamId + "/players"),
+                "{\"name\":\"" + name + "\",\"role\":\"" + role
+                        + "\",\"battingStyle\":\"RIGHT_HAND\",\"bowlingStyle\":\"RIGHT_ARM_FAST\"}")
+                .andExpect(status().isCreated()));
+    }
+
+    private String xiJson(List<Long> t1, List<Long> t2) {
+        return "{\"team1PlayerIds\":" + t1 + ",\"team2PlayerIds\":" + t2 + "}";
+    }
+
+    @Test
+    void tossPlayingXiSubstitutionsAndPlayerOfTheMatch() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Psi");
+        long tb = createTeam(tid, "Omega");
+        List<Long> a = createPlayers(ta, "PS");
+        List<Long> b = createPlayers(tb, "OM");
+        long aSub = addPlayer(ta, "PSsub", "BATTER");
+        long bSubBowler = addPlayer(tb, "OMsub", "BOWLER");
+        long bSubBat = addPlayer(tb, "OMsub2", "BATTER");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 1);
+
+        // toss: winner must be one of the two teams; the decision drives innings 1
+        long other = createTeam(tid, "Outsider");
+        send(post("/api/matches/" + match + "/toss"), "{\"winnerTeamId\":" + other + ",\"decision\":\"BAT\"}")
+                .andExpect(status().isBadRequest());
+        send(post("/api/matches/" + match + "/toss"), "{\"winnerTeamId\":" + ta + ",\"decision\":\"FLY\"}")
+                .andExpect(status().isBadRequest());
+        send(post("/api/matches/" + match + "/toss"), "{\"winnerTeamId\":" + ta + ",\"decision\":\"BOWL\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tossWinnerTeamId").value(ta))
+                .andExpect(jsonPath("$.tossDecision").value("BOWL"));
+
+        // playing XI: exactly 11 distinct players of the right team
+        List<Long> xiA = a;                      // the 11 regular players
+        List<Long> xiB = new ArrayList<>(b);
+        send(put("/api/matches/" + match + "/playing-xi"), xiJson(xiA.subList(0, 10), xiB))
+                .andExpect(status().isBadRequest());
+        List<Long> wrong = new ArrayList<>(xiA);
+        wrong.set(0, b.get(0));
+        send(put("/api/matches/" + match + "/playing-xi"), xiJson(wrong, xiB)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/matches/" + match + "/playing-xi")).andExpect(jsonPath("$.defined").value(false));
+        send(put("/api/matches/" + match + "/playing-xi"), xiJson(xiA, xiB))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.defined").value(true))
+                .andExpect(jsonPath("$.team1", hasSize(11))).andExpect(jsonPath("$.team2", hasSize(11)));
+
+        // toss said team A bowls, so team B must bat first
+        startInningsExpect(match, 1, ta, tb, a.get(5), a.get(6), 400);
+        // openers must be in the XI
+        startInningsExpect(match, 1, tb, ta, bSubBat, b.get(6), 400);
+        long in1 = startInnings(match, 1, tb, ta, b.get(5), b.get(6));
+        // the toss and the XI are locked once play starts
+        send(post("/api/matches/" + match + "/toss"), "{\"winnerTeamId\":" + ta + ",\"decision\":\"BAT\"}")
+                .andExpect(status().isConflict());
+        send(put("/api/matches/" + match + "/playing-xi"), xiJson(xiA, xiB)).andExpect(status().isConflict());
+
+        // bowlers must be in the XI too: the substitute bowler is not offered
+        long aSubBowler = addPlayer(ta, "PSsubBowler", "BOWLER");
+        mvc.perform(get("/api/innings/" + in1 + "/eligible-bowlers"))
+                .andExpect(jsonPath("$[?(@.playerId==" + aSubBowler + ")]", hasSize(0)));
+        send(put("/api/innings/" + in1 + "/bowler"), "{\"bowlerId\":" + aSubBowler + "}")
+                .andExpect(status().isBadRequest());
+        selectBowler(in1, a.get(0));
+
+        // substitutions: reason, XI membership and "currently busy" rules
+        String sub = "{\"teamId\":" + ta + ",\"outPlayerId\":%d,\"inPlayerId\":%d,\"reason\":\"%s\"}";
+        send(post("/api/matches/" + match + "/substitutions"), sub.formatted(a.get(0), aSubBowler, "TEA"))
+                .andExpect(status().isBadRequest());
+        send(post("/api/matches/" + match + "/substitutions"), sub.formatted(a.get(0), aSubBowler, "INJURY"))
+                .andExpect(status().isConflict());          // a0 is bowling right now
+        send(post("/api/matches/" + match + "/substitutions"), sub.formatted(a.get(1), aSubBowler, "CONCUSSION"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.team1[?(@.playerId==" + aSubBowler + ")].playing").value(org.hamcrest.Matchers.contains(true)))
+                .andExpect(jsonPath("$.team1[?(@.playerId==" + a.get(1) + ")].playing").value(org.hamcrest.Matchers.contains(false)));
+        // a replaced player cannot come back, and a new player can only come in once
+        send(post("/api/matches/" + match + "/substitutions"), sub.formatted(a.get(2), a.get(1), "INJURY"))
+                .andExpect(status().isBadRequest());
+        send(post("/api/matches/" + match + "/substitutions"), sub.formatted(a.get(1), aSub, "INJURY"))
+                .andExpect(status().isBadRequest());
+
+        // finish the match: B scores 5, A chases 6 and wins; A's substitute can bowl later
+        penaltyThenDots(in1, b.get(5), b.get(6), a.get(0), 5);
+        long in2 = startInnings(match, 2, ta, tb, a.get(5), a.get(6));
+        selectBowler(in2, b.get(0));
+        ball(in2, a.get(5), a.get(6), b.get(0), ",\"batRuns\":6").andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match)).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.winnerTeamId").value(ta));
+
+        // player of the match: only after completion, from one of the two teams
+        send(put("/api/matches/" + match + "/player-of-the-match"), "{\"playerId\":" + other + "}")
+                .andExpect(status().is4xxClientError());
+        send(put("/api/matches/" + match + "/player-of-the-match"), "{\"playerId\":" + a.get(5) + "}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.playerOfTheMatchId").value(a.get(5)));
+        long m2 = createMatch(tid, ta, tb, "CUSTOM", 1);
+        send(put("/api/matches/" + m2 + "/player-of-the-match"), "{\"playerId\":" + a.get(5) + "}")
+                .andExpect(status().isConflict());
+    }
+
+    /** Plays a one-over match where the side batting second chases 6 and wins. */
+    private void quickChaseWin(long matchId, long batFirst, long bowlFirst,
+            List<Long> p1, List<Long> p2) throws Exception {
+        long i1 = startInnings(matchId, 1, batFirst, bowlFirst, p1.get(5), p1.get(6));
+        selectBowler(i1, p2.get(0));
+        penaltyThenDots(i1, p1.get(5), p1.get(6), p2.get(0), 5);
+        long i2 = startInnings(matchId, 2, bowlFirst, batFirst, p2.get(5), p2.get(6));
+        selectBowler(i2, p1.get(0));
+        ball(i2, p2.get(5), p2.get(6), p1.get(0), ",\"batRuns\":6").andExpect(status().isOk());
+    }
+
+    @Test
+    void roundRobinFixturesPlayoffsAndChampion() throws Exception {
+        String body = """
+                {"name":"League %d","location":"Pune","format":"CUSTOM","playoffsEnabled":true,
+                 "startDate":"%s","endDate":"%s"}""".formatted(SEQ.incrementAndGet(),
+                LocalDate.now().plusDays(1), LocalDate.now().plusDays(10));
+        long tid = id(send(post("/api/tournaments"), body).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.playoffsEnabled").value(true)));
+
+        // fixtures need two teams
+        String rr = "{\"startDate\":\"" + LocalDate.now().plusDays(1)
+                + "\",\"venue\":\"Main Ground\",\"scheduledOvers\":1,\"matchesPerDay\":3}";
+        send(post("/api/tournaments/" + tid + "/fixtures/round-robin"), rr).andExpect(status().isConflict());
+
+        long[] t = new long[4];
+        List<List<Long>> players = new ArrayList<>();
+        String[] names = {"Fa", "Fb", "Fc", "Fd"};
+        for (int i = 0; i < 4; i++) {
+            t[i] = createTeam(tid, names[i]);
+            players.add(createPlayers(t[i], names[i] + "_"));
+        }
+
+        // playoffs cannot start before any league match exists
+        String po = "{\"matchDateTime\":\"" + java.time.LocalDateTime.now().plusDays(8)
+                + "\",\"venue\":\"Final Ground\",\"scheduledOvers\":1}";
+        send(post("/api/tournaments/" + tid + "/playoffs"), po).andExpect(status().isConflict());
+
+        // 4 teams -> 6 matches, every pair exactly once, 3 per day over 2 days
+        String res = send(post("/api/tournaments/" + tid + "/fixtures/round-robin"), rr)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$", hasSize(6)))
+                .andReturn().getResponse().getContentAsString();
+        java.util.Set<String> pairs = new java.util.HashSet<>();
+        for (int i = 0; i < 6; i++) {
+            long a = ((Number) JsonPath.read(res, "$[" + i + "].team1Id")).longValue();
+            long b = ((Number) JsonPath.read(res, "$[" + i + "].team2Id")).longValue();
+            pairs.add(Math.min(a, b) + "-" + Math.max(a, b));
+            org.junit.jupiter.api.Assertions.assertEquals("LEAGUE", JsonPath.read(res, "$[" + i + "].stage"));
+        }
+        assertEquals(6, pairs.size());
+        send(post("/api/tournaments/" + tid + "/fixtures/round-robin"), rr).andExpect(status().isConflict());
+        // the league is not finished, so the playoffs cannot be drawn yet
+        send(post("/api/tournaments/" + tid + "/playoffs"), po).andExpect(status().isConflict());
+
+        // abandon the whole league (no points), then draw the semi-finals from the table
+        for (int i = 0; i < 6; i++) {
+            long m = ((Number) JsonPath.read(res, "$[" + i + "].id")).longValue();
+            send(post("/api/matches/" + m + "/cancel"), null).andExpect(status().isOk());
+        }
+        mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("ONGOING"));
+        String semis = send(post("/api/tournaments/" + tid + "/playoffs"), po)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].stage").value("SEMI_FINAL"))
+                .andExpect(jsonPath("$[0].team1Id").value(t[0])).andExpect(jsonPath("$[0].team2Id").value(t[3]))
+                .andExpect(jsonPath("$[1].team1Id").value(t[1])).andExpect(jsonPath("$[1].team2Id").value(t[2]))
+                .andReturn().getResponse().getContentAsString();
+        long sf1 = ((Number) JsonPath.read(semis, "$[0].id")).longValue();
+        long sf2 = ((Number) JsonPath.read(semis, "$[1].id")).longValue();
+
+        // the final needs both semi-finals completed
+        send(post("/api/tournaments/" + tid + "/playoffs"), po).andExpect(status().isConflict());
+        quickChaseWin(sf1, t[0], t[3], players.get(0), players.get(3));   // Fd wins
+        send(post("/api/tournaments/" + tid + "/playoffs"), po).andExpect(status().isConflict());
+        quickChaseWin(sf2, t[1], t[2], players.get(1), players.get(2));   // Fc wins
+
+        String fin = send(post("/api/tournaments/" + tid + "/playoffs"), po)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].stage").value("FINAL"))
+                .andExpect(jsonPath("$[0].team1Id").value(t[3])).andExpect(jsonPath("$[0].team2Id").value(t[2]))
+                .andReturn().getResponse().getContentAsString();
+        send(post("/api/tournaments/" + tid + "/playoffs"), po).andExpect(status().isConflict());
+        mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("ONGOING"))
+                .andExpect(jsonPath("$.championTeamId").doesNotExist());
+
+        quickChaseWin(((Number) JsonPath.read(fin, "$[0].id")).longValue(), t[3], t[2], players.get(3), players.get(2));
+        mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.championTeamId").value(t[2]))
+                .andExpect(jsonPath("$.championTeamName").value("Fc"));
+
+        // a tournament without playoffs cannot generate them, and its champion is the table leader
+        long plain = createTournament("CUSTOM");
+        send(post("/api/tournaments/" + plain + "/playoffs"), po).andExpect(status().isConflict());
+    }
+
+    @Test
+    void leagueOnlyTournamentChampionIsTheTableLeader() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Qa");
+        long tb = createTeam(tid, "Qb");
+        List<Long> a = createPlayers(ta, "QA_");
+        List<Long> b = createPlayers(tb, "QB_");
+        // fixtures must stay inside the tournament dates
+        send(post("/api/tournaments/" + tid + "/fixtures/round-robin"),
+                "{\"startDate\":\"" + LocalDate.now().plusDays(1) + "\",\"venue\":\"G\",\"scheduledOvers\":1,"
+                        + "\"doubleRoundRobin\":true,\"matchesPerDay\":1}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$", hasSize(2)));
+        send(post("/api/tournaments/" + createTournament("CUSTOM") + "/fixtures/round-robin"),
+                "{\"startDate\":\"" + LocalDate.now().plusDays(1) + "\",\"venue\":\"G\"}")
+                .andExpect(status().isConflict());   // no teams
+        String list = mvc.perform(get("/api/tournaments/" + tid + "/matches")).andReturn().getResponse().getContentAsString();
+        long m1 = ((Number) JsonPath.read(list, "$[0].id")).longValue();
+        long m2 = ((Number) JsonPath.read(list, "$[1].id")).longValue();
+        long m1Team1 = ((Number) JsonPath.read(list, "$[0].team1Id")).longValue();
+        long m2Team1 = ((Number) JsonPath.read(list, "$[1].team1Id")).longValue();
+        // home and away are swapped in the second leg
+        org.junit.jupiter.api.Assertions.assertNotEquals(m1Team1, m2Team1);
+        quickChaseWin(m1, m1Team1, m1Team1 == ta ? tb : ta, m1Team1 == ta ? a : b, m1Team1 == ta ? b : a);
+        mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("ONGOING"))
+                .andExpect(jsonPath("$.championTeamId").doesNotExist());
+        quickChaseWin(m2, m2Team1, m2Team1 == ta ? tb : ta, m2Team1 == ta ? a : b, m2Team1 == ta ? b : a);
+        // each side won once (2 points each); a tie on points and wins goes to net run rate
+        mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.championTeamId").exists());
+    }
+
+    @Test
+    void testMatchDaysSessionsAndFollowOnLeadDependOnLength() throws Exception {
+        long tid = createTournament("TEST");
+        long ta = createTeam(tid, "Da");
+        long tb = createTeam(tid, "Db");
+        List<Long> a = createPlayers(ta, "DA_");
+        List<Long> b = createPlayers(tb, "DB_");
+        String mm = """
+                {"matchName":"T","format":"TEST","venue":"G","matchDateTime":"%s",
+                 "team1Id":%d,"team2Id":%d,"scheduledDays":%s}""";
+        send(post("/api/tournaments/" + tid + "/matches"),
+                mm.formatted(java.time.LocalDateTime.now().plusDays(2), ta, tb, "9")).andExpect(status().isBadRequest());
+        long m = id(send(post("/api/tournaments/" + tid + "/matches"),
+                mm.formatted(java.time.LocalDateTime.now().plusDays(2), ta, tb, "2"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.scheduledDays").value(2)));
+        // limited-overs matches have no day count
+        long t20 = createTournament("T20");
+        long x = createTeam(t20, "Xa");
+        long y = createTeam(t20, "Xb");
+        send(post("/api/tournaments/" + t20 + "/matches"), """
+                {"matchName":"M","format":"T20","venue":"G","matchDateTime":"%s","team1Id":%d,"team2Id":%d,
+                 "scheduledOvers":20,"scheduledDays":3}""".formatted(java.time.LocalDateTime.now().plusDays(2), x, y))
+                .andExpect(status().isBadRequest());
+
+        send(post("/api/matches/" + m + "/end-session"), null).andExpect(status().isConflict());  // not started
+        long i1 = startInnings(m, 1, ta, tb, a.get(5), a.get(6));
+        selectBowler(i1, b.get(0));
+        mvc.perform(get("/api/matches/" + m)).andExpect(jsonPath("$.currentDay").value(1))
+                .andExpect(jsonPath("$.currentSession").value(1));
+        send(post("/api/matches/" + m + "/end-session"), null).andExpect(jsonPath("$.currentSession").value(2));
+        send(post("/api/matches/" + m + "/end-session"), null).andExpect(jsonPath("$.currentSession").value(3));
+        send(post("/api/matches/" + m + "/end-session"), null)
+                .andExpect(jsonPath("$.currentDay").value(2)).andExpect(jsonPath("$.currentSession").value(1));
+
+        // a 2-day match needs a lead of 100 for the follow-on (not 200)
+        ball(i1, a.get(5), a.get(6), b.get(0), ",\"penaltyRuns\":100").andExpect(status().isOk());
+        send(post("/api/matches/" + m + "/innings/" + i1 + "/declare"), null).andExpect(status().isOk());
+        long i2 = startInnings(m, 2, tb, ta, b.get(5), b.get(6));
+        selectBowler(i2, a.get(0));
+        send(post("/api/matches/" + m + "/innings/" + i2 + "/declare"), null).andExpect(status().isOk());
+        send(post("/api/matches/" + m + "/follow-on"), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.followOnEnforced").value(true));
+
+        // running out of days draws the match
+        send(post("/api/matches/" + m + "/next-day"), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.resultType").value("DRAW"));
+    }
+
+    @Test
+    void umpireSuppliedRevisedTargetOverridesTheScaledTarget() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Ra");
+        long tb = createTeam(tid, "Rb");
+        List<Long> a = createPlayers(ta, "RA_");
+        List<Long> b = createPlayers(tb, "RB_");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 2);
+        send(patch("/api/matches/" + match + "/revised-target"), "{\"target\":15}").andExpect(status().isConflict());
+
+        long in1 = startInnings(match, 1, ta, tb, a.get(5), a.get(6));
+        selectBowler(in1, b.get(0));
+        penaltyThenDots(in1, a.get(5), a.get(6), b.get(0), 20);
+        selectBowler(in1, b.get(1));
+        bowlOver(in1, a.get(6), a.get(5), b.get(1));
+
+        send(patch("/api/matches/" + match + "/revised-target"), "{\"target\":0}").andExpect(status().isBadRequest());
+        send(patch("/api/matches/" + match + "/revised-target"), "{\"target\":15}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revisedTarget").value(15));
+        long in2 = startInnings(match, 2, tb, ta, b.get(5), b.get(6));
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in2)).andExpect(jsonPath("$.target").value(15));
+        send(patch("/api/matches/" + match + "/revised-target"), "{\"target\":9}").andExpect(status().isOk());
+        selectBowler(in2, a.get(0));
+        ball(in2, b.get(5), b.get(6), a.get(0), ",\"penaltyRuns\":5").andExpect(status().isOk());
+        send(patch("/api/matches/" + match + "/revised-target"), "{\"target\":5}").andExpect(status().isBadRequest());
+        ball(in2, b.get(5), b.get(6), a.get(0), ",\"batRuns\":4").andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match)).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.winnerTeamId").value(tb))
+                .andExpect(jsonPath("$.resultSummary").value(containsString("revised target 9")));
+    }
+
+    @Autowired
+    private com.cricket.tournament.repository.InningsRepository inningsRepository;
+
+    @Test
+    void statsFallOfWicketsAndPartnerships() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Sa");
+        long tb = createTeam(tid, "Sb");
+        List<Long> a = createPlayers(ta, "SA_");
+        List<Long> b = createPlayers(tb, "SB_");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 2);
+        long in1 = startInnings(match, 1, ta, tb, a.get(5), a.get(6));
+        selectBowler(in1, b.get(0));
+        long a5 = a.get(5), a6 = a.get(6), a7 = a.get(7), bw = b.get(0);
+
+        ball(in1, a5, a6, bw, ",\"batRuns\":4").andExpect(status().isOk());
+        ball(in1, a5, a6, bw, ",\"batRuns\":6").andExpect(status().isOk());
+        ball(in1, a5, a6, bw, ",\"batRuns\":1").andExpect(status().isOk());       // single: a6 on strike
+        ball(in1, a6, a5, bw, ",\"batRuns\":2").andExpect(status().isOk());
+        ball(in1, a6, a5, bw, ",\"wicket\":true,\"dismissalType\":\"BOWLED\",\"dismissedPlayerId\":"
+                + a6 + ",\"incomingBatterId\":" + a7).andExpect(status().isOk());
+        ball(in1, a7, a5, bw, ",\"wideRuns\":1").andExpect(status().isOk());
+        ball(in1, a7, a5, bw, ",\"batRuns\":0").andExpect(status().isOk());       // 6th legal ball
+
+        // fall of wickets: 13 runs when a6 fell, after 4 legal balls + the 5th = 0.5
+        mvc.perform(get("/api/innings/" + in1 + "/fall-of-wickets"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].wicket").value(1)).andExpect(jsonPath("$[0].score").value(13))
+                .andExpect(jsonPath("$[0].overs").value("0.5")).andExpect(jsonPath("$[0].batterId").value(a6))
+                .andExpect(jsonPath("$[0].dismissalType").value("BOWLED"));
+
+        // partnerships: a5+a6 added 13 (11 + 2) in 5 balls; a7+a5 are unbroken with 1 extra
+        mvc.perform(get("/api/innings/" + in1 + "/partnerships"))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].wicket").value(1)).andExpect(jsonPath("$[0].runs").value(13))
+                .andExpect(jsonPath("$[0].batter1Runs").value(11)).andExpect(jsonPath("$[0].batter2Runs").value(2))
+                .andExpect(jsonPath("$[0].balls").value(5)).andExpect(jsonPath("$[0].endedBy").value("BOWLED"))
+                .andExpect(jsonPath("$[1].wicket").doesNotExist()).andExpect(jsonPath("$[1].runs").value(1))
+                .andExpect(jsonPath("$[1].extras").value(1)).andExpect(jsonPath("$[1].balls").value(1))
+                .andExpect(jsonPath("$[1].endedBy").doesNotExist());
+
+        // player statistics
+        mvc.perform(get("/api/players/" + a5 + "/stats"))
+                .andExpect(jsonPath("$.matches").value(1))
+                .andExpect(jsonPath("$.batting.innings").value(1)).andExpect(jsonPath("$.batting.runs").value(11))
+                .andExpect(jsonPath("$.batting.ballsFaced").value(3)).andExpect(jsonPath("$.batting.fours").value(1))
+                .andExpect(jsonPath("$.batting.sixes").value(1)).andExpect(jsonPath("$.batting.highScore").value(11))
+                .andExpect(jsonPath("$.batting.notOuts").value(1)).andExpect(jsonPath("$.batting.average").doesNotExist())
+                .andExpect(jsonPath("$.batting.strikeRate").value(366.67));
+        mvc.perform(get("/api/players/" + a6 + "/stats"))
+                .andExpect(jsonPath("$.batting.runs").value(2)).andExpect(jsonPath("$.batting.notOuts").value(0))
+                .andExpect(jsonPath("$.batting.average").value(2.0));
+        mvc.perform(get("/api/players/" + bw + "/stats"))
+                .andExpect(jsonPath("$.bowling.wickets").value(1)).andExpect(jsonPath("$.bowling.legalBalls").value(6))
+                .andExpect(jsonPath("$.bowling.overs").value("1.0")).andExpect(jsonPath("$.bowling.runsConceded").value(14))
+                .andExpect(jsonPath("$.bowling.economy").value(14.0)).andExpect(jsonPath("$.bowling.bestFigures").value("1/14"))
+                .andExpect(jsonPath("$.bowling.average").value(14.0));
+        mvc.perform(get("/api/players/999999/stats")).andExpect(status().isNotFound());
+
+        // tournament leaderboards
+        mvc.perform(get("/api/tournaments/" + tid + "/stats/top-batters?limit=2"))
+                .andExpect(jsonPath("$", hasSize(2))).andExpect(jsonPath("$[0].playerId").value(a5))
+                .andExpect(jsonPath("$[1].playerId").value(a6));
+        mvc.perform(get("/api/tournaments/" + tid + "/stats/top-bowlers"))
+                .andExpect(jsonPath("$[0].playerId").value(bw)).andExpect(jsonPath("$[0].bowling.wickets").value(1));
+        mvc.perform(get("/api/tournaments/999999/stats/top-batters")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void liveFeedStreamsUpdatesAndStaleSavesAreRejected() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Ta");
+        long tb = createTeam(tid, "Tb");
+        List<Long> a = createPlayers(ta, "TA_");
+        List<Long> b = createPlayers(tb, "TB_");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 2);
+        mvc.perform(get("/api/matches/999999/live")).andExpect(status().isNotFound());
+
+        org.springframework.test.web.servlet.MvcResult stream = mvc.perform(get("/api/matches/" + match + "/live"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.request().asyncStarted())
+                .andReturn();
+
+        long in1 = startInnings(match, 1, ta, tb, a.get(5), a.get(6));
+        selectBowler(in1, b.get(0));
+
+        // a stale copy of the innings cannot overwrite a newer score (two scorers at once)
+        com.cricket.tournament.entity.Innings stale = inningsRepository.findById(in1).orElseThrow();
+        ball(in1, a.get(5), a.get(6), b.get(0), ",\"batRuns\":4").andExpect(status().isOk());
+        stale.setTotalRuns(99);
+        org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.orm.ObjectOptimisticLockingFailureException.class,
+                () -> inningsRepository.save(stale));
+
+        String events = stream.getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertTrue(events.contains("event:snapshot"), events);
+        org.junit.jupiter.api.Assertions.assertTrue(events.contains("event:update"), events);
+        org.junit.jupiter.api.Assertions.assertTrue(events.contains("\"totalRuns\":4"), events);
     }
 
     @Test

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import com.cricket.tournament.entity.AppUser;
 import com.cricket.tournament.enums.UserRole;
+import com.cricket.tournament.enums.UserStatus;
 import com.cricket.tournament.repository.AppUserRepository;
 
 /** Creates the first admin from ADMIN_USERNAME / ADMIN_PASSWORD if no admin exists. */
@@ -35,6 +36,7 @@ public class AdminSeeder implements ApplicationRunner {
                 || users.existsByUsername(username)) {
             return;
         }
-        users.save(new AppUser(username, encoder.encode(password), UserRole.ADMIN));
+        users.save(new AppUser(username, encoder.encode(password),
+                UserRole.ADMIN, UserStatus.ACTIVE));
     }
 }

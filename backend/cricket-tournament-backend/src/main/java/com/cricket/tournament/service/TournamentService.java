@@ -21,11 +21,14 @@ public class TournamentService {
     private final TournamentRepository tournamentRepository;
     private final TeamRepository teamRepository;
     private final MatchRepository matchRepository;
+    private final TeamService teamService;
 
     public TournamentService(
             TournamentRepository tournamentRepository,
             TeamRepository teamRepository,
-            MatchRepository matchRepository) {
+            MatchRepository matchRepository,
+            TeamService teamService) {
+        this.teamService = teamService;
         this.tournamentRepository = tournamentRepository;
         this.teamRepository = teamRepository;
         this.matchRepository = matchRepository;
@@ -39,23 +42,48 @@ public class TournamentService {
     }
 
     // Status is derived from the matches: UPCOMING until a match starts,
-    // COMPLETED when every match is finished or cancelled, otherwise ONGOING.
+    // COMPLETED when every match is finished or cancelled (and, with playoffs,
+    // the final has been played), otherwise ONGOING. The champion is the final's
+    // winner, or the top of the table for a league-only tournament.
     private TournamentResponse respond(Tournament tournament) {
         List<com.cricket.tournament.entity.Match> matches =
                 matchRepository.findByTournamentId(tournament.getId());
+
+        java.util.function.Predicate<com.cricket.tournament.entity.Match> finished = m ->
+                m.getStatus() == com.cricket.tournament.enums.MatchStatus.COMPLETED
+                        || m.getStatus() == com.cricket.tournament.enums.MatchStatus.CANCELLED;
+
+        com.cricket.tournament.entity.Match finalMatch = matches.stream()
+                .filter(m -> m.getStage() == com.cricket.tournament.enums.MatchStage.FINAL)
+                .findFirst().orElse(null);
 
         String status;
         if (matches.stream().allMatch(m ->
                 m.getStatus() == com.cricket.tournament.enums.MatchStatus.SCHEDULED)) {
             status = "UPCOMING";
-        } else if (matches.stream().allMatch(m ->
-                m.getStatus() == com.cricket.tournament.enums.MatchStatus.COMPLETED
-                        || m.getStatus() == com.cricket.tournament.enums.MatchStatus.CANCELLED)) {
+        } else if (matches.stream().allMatch(finished)
+                && (!tournament.isPlayoffsEnabled() || finalMatch != null)) {
             status = "COMPLETED";
         } else {
             status = "ONGOING";
         }
-        return new TournamentResponse(tournament).withStatus(status);
+
+        TournamentResponse response = new TournamentResponse(tournament).withStatus(status);
+
+        if (status.equals("COMPLETED")) {
+            if (tournament.isPlayoffsEnabled()) {
+                if (finalMatch != null && finalMatch.getWinner() != null) {
+                    response.withChampion(finalMatch.getWinner().getId(),
+                            finalMatch.getWinner().getName());
+                }
+            } else {
+                var table = teamService.getStandings(tournament.getId());
+                if (!table.isEmpty() && table.get(0).getPlayed() > 0) {
+                    response.withChampion(table.get(0).getTeamId(), table.get(0).getTeamName());
+                }
+            }
+        }
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -104,5 +132,8 @@ public class TournamentService {
         tournament.setFormat(request.getFormat().trim().toUpperCase());
         tournament.setStartDate(request.getStartDate());
         tournament.setEndDate(request.getEndDate());
+        if (request.getPlayoffsEnabled() != null) {
+            tournament.setPlayoffsEnabled(request.getPlayoffsEnabled());
+        }
     }
 }

@@ -22,13 +22,19 @@ public class MatchResultService {
 
     private final MatchRepository matchRepository;
     private final InningsRepository inningsRepository;
+    private final StandingsService standingsService;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public MatchResultService(
             MatchRepository matchRepository,
-            InningsRepository inningsRepository) {
+            InningsRepository inningsRepository,
+            StandingsService standingsService,
+            org.springframework.context.ApplicationEventPublisher events) {
 
+        this.events = events;
         this.matchRepository = matchRepository;
         this.inningsRepository = inningsRepository;
+        this.standingsService = standingsService;
     }
 
     private static boolean isTest(Match match) {
@@ -218,12 +224,24 @@ public class MatchResultService {
                 .sum();
     }
 
-    /** Runs lead needed (after innings 1 and 2) to enforce the follow-on. */
-    public static final int FOLLOW_ON_LEAD = 200;
+    /**
+     * Lead needed to enforce the follow-on (Law 14.1): 200 runs in a match of
+     * 5 days or more, 150 for 3-4 days, 100 for 2 days, 75 for 1 day.
+     */
+    public static int followOnLead(Integer scheduledDays) {
+        int days = scheduledDays == null ? 5 : scheduledDays;
+        if (days >= 5) {
+            return 200;
+        }
+        if (days >= 3) {
+            return 150;
+        }
+        return days == 2 ? 100 : 75;
+    }
 
     /**
      * The side that batted first may make the other side bat again if it
-     * leads by FOLLOW_ON_LEAD runs or more after the first two innings.
+     * leads by enough runs (see followOnLead) after the first two innings.
      */
     @Transactional
     public Match enforceFollowOn(Long matchId) {
@@ -252,9 +270,10 @@ public class MatchResultService {
         }
 
         int lead = i1.getTotalRuns() - i2.getTotalRuns();
-        if (lead < FOLLOW_ON_LEAD) {
+        int required = followOnLead(match.getScheduledDays());
+        if (lead < required) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The follow-on needs a lead of at least " + FOLLOW_ON_LEAD
+                    "The follow-on needs a lead of at least " + required
                             + " runs (current lead: " + lead + ")");
         }
 
@@ -317,16 +336,6 @@ public class MatchResultService {
             }
         }
 
-        // A match that had started counts as a no-result; one that never
-        // started does not affect standings.
-        if (match.getStatus() == MatchStatus.LIVE) {
-            for (Team t : new Team[] {match.getTeam1(), match.getTeam2()}) {
-                t.setMatchesPlayed(t.getMatchesPlayed() + 1);
-                t.setNoResults(t.getNoResults() + 1);
-                t.setPoints(t.getPoints() + 1);
-            }
-        }
-
         match.setStatus(MatchStatus.CANCELLED);
         match.setWinner(null);
         match.setResultType(null);
@@ -334,7 +343,11 @@ public class MatchResultService {
                 ? "Match cancelled"
                 : "Match cancelled: " + reason.trim());
 
-        return matchRepository.save(match);
+        matchRepository.save(match);
+        // A match cancelled after play began counts as a no-result.
+        standingsService.recalculate(match.getTournament().getId());
+        events.publishEvent(new MatchChangedEvent(match.getId()));
+        return match;
     }
 
     // ---------- helpers ----------
@@ -345,57 +358,8 @@ public class MatchResultService {
         match.setResultSummary(summary);
         match.setStatus(MatchStatus.COMPLETED);
 
-        updateStandings(match, winner, type);
-    }
-
-    private void updateStandings(Match match, Team winner, ResultType type) {
-
-        Team t1 = match.getTeam1();
-        Team t2 = match.getTeam2();
-
-        t1.setMatchesPlayed(t1.getMatchesPlayed() + 1);
-        t2.setMatchesPlayed(t2.getMatchesPlayed() + 1);
-
-        if (winner != null) {
-            Team loser = winner.getId().equals(t1.getId()) ? t2 : t1;
-            winner = winner.getId().equals(t1.getId()) ? t1 : t2;
-            winner.setMatchesWon(winner.getMatchesWon() + 1);
-            winner.setPoints(winner.getPoints() + 2);
-            loser.setMatchesLost(loser.getMatchesLost() + 1);
-        } else if (type == ResultType.DRAW) {
-            for (Team t : new Team[] {t1, t2}) {
-                t.setMatchesDrawn(t.getMatchesDrawn() + 1);
-                t.setPoints(t.getPoints() + 1);
-            }
-        } else {
-            for (Team t : new Team[] {t1, t2}) {
-                t.setMatchesTied(t.getMatchesTied() + 1);
-                t.setPoints(t.getPoints() + 1);
-            }
-        }
-
-        // Net run rate inputs come from the two main innings of limited-overs
-        // matches. An all-out innings counts as the full overs quota.
-        if (!isTest(match)) {
-            for (Innings i : inningsRepository
-                    .findByMatchIdOrderByInningsNumberAsc(match.getId())) {
-                if (i.getInningsNumber() > 2 || i.isSuperOver()) {
-                    continue;
-                }
-                int balls = i.getWickets() >= Innings.MAX_WICKETS
-                        && i.getOversLimit() != null
-                        ? i.getOversLimit() * 6
-                        : i.getLegalBalls();
-
-                Team batting = i.getBattingTeam().getId().equals(t1.getId()) ? t1 : t2;
-                Team bowling = batting == t1 ? t2 : t1;
-
-                batting.setRunsScored(batting.getRunsScored() + i.getTotalRuns());
-                batting.setBallsFaced(batting.getBallsFaced() + balls);
-                bowling.setRunsConceded(bowling.getRunsConceded() + i.getTotalRuns());
-                bowling.setBallsBowled(bowling.getBallsBowled() + balls);
-            }
-        }
+        standingsService.recalculate(match.getTournament().getId());
+        events.publishEvent(new MatchChangedEvent(match.getId()));
     }
 
     private Match findMatch(Long matchId) {

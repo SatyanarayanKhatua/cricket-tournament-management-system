@@ -45,7 +45,9 @@ public List<BowlerFiguresResponse> getBowlingScorecard(Long inningsId) {
     Set<Long> bowlerIds = new LinkedHashSet<>();
 
     for (BallDelivery delivery : deliveries) {
-        bowlerIds.add(delivery.getBowler().getId());
+        if (!delivery.isDead()) {
+            bowlerIds.add(delivery.getBowler().getId());
+        }
     }
 
     List<BowlerFiguresResponse> scorecard = new ArrayList<>();

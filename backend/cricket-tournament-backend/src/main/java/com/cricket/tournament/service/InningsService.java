@@ -2,6 +2,7 @@ package com.cricket.tournament.service;
 
 import com.cricket.tournament.enums.MatchStatus;
 import com.cricket.tournament.enums.InningsStatus;
+import com.cricket.tournament.util.FreeHit;
 import com.cricket.tournament.util.TargetCalculator;
 
 import com.cricket.tournament.dto.InningsRequest;
@@ -33,6 +34,8 @@ public class InningsService {
     private final PlayerRepository playerRepository;
     private final BallDeliveryRepository deliveryRepository;
     private final MatchResultService matchResultService;
+    private final MatchSetupService matchSetupService;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public InningsService(
             InningsRepository inningsRepository,
@@ -40,8 +43,12 @@ public class InningsService {
             TeamRepository teamRepository,
             PlayerRepository playerRepository,
             BallDeliveryRepository deliveryRepository,
-            MatchResultService matchResultService) {
+            MatchResultService matchResultService,
+            MatchSetupService matchSetupService,
+            org.springframework.context.ApplicationEventPublisher events) {
 
+        this.events = events;
+        this.matchSetupService = matchSetupService;
         this.inningsRepository = inningsRepository;
         this.matchRepository = matchRepository;
         this.teamRepository = teamRepository;
@@ -182,6 +189,27 @@ public class InningsService {
                     "The innings teams must be the two teams scheduled for this match");
         }
 
+        // If the toss was recorded, the first innings must follow its decision.
+        if (inningsNumber == 1 && match.getTossWinner() != null
+                && match.getTossDecision() != null) {
+
+            Long tossWinnerId = match.getTossWinner().getId();
+            Long otherId = tossWinnerId.equals(team1Id) ? team2Id : team1Id;
+            Long expectedBat = match.getTossDecision()
+                    == com.cricket.tournament.enums.TossDecision.BAT
+                    ? tossWinnerId : otherId;
+
+            if (!battingTeam.getId().equals(expectedBat)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "The toss decision means the other team bats first");
+            }
+        }
+
+        // With a named playing XI, openers must be in it.
+        matchSetupService.requireInPlayingXi(matchId, striker);
+        matchSetupService.requireInPlayingXi(matchId, nonStriker);
+
         // Validate the previous innings and the batting/bowling teams.
         if (inningsNumber > 1) {
 
@@ -319,6 +347,8 @@ public class InningsService {
         match.setStatus(MatchStatus.LIVE);
         matchRepository.save(match);
 
+        events.publishEvent(new MatchChangedEvent(match.getId()));
+
         return convertToResponse(savedInnings);
     }
     
@@ -397,6 +427,9 @@ public class InningsService {
                     "Both batters must belong to the innings' batting team");
         }
 
+        matchSetupService.requireInPlayingXi(innings.getMatch().getId(), striker);
+        matchSetupService.requireInPlayingXi(innings.getMatch().getId(), nonStriker);
+
         innings.setStriker(striker);
         innings.setNonStriker(nonStriker);
 
@@ -437,6 +470,8 @@ public class InningsService {
 
         matchResultService.onInningsCompleted(innings);
 
+        events.publishEvent(new MatchChangedEvent(innings.getMatch().getId()));
+
         return convertToResponse(innings);
     }
     private boolean deliveryExistsForInnings(Long inningsId) {
@@ -446,6 +481,45 @@ public class InningsService {
  
 
     
+    // Free hit and powerplay phase for limited-overs innings in progress.
+    // Fielder positions are not recorded, so the powerplay restriction is
+    // reported (phase and how many fielders may be outside the circle) but
+    // cannot be enforced.
+    private void applyLimitedOversPhase(Innings innings, InningsResponse response) {
+
+        Match match = innings.getMatch();
+        if ("TEST".equalsIgnoreCase(match.getFormat())
+                || innings.getStatus() != InningsStatus.IN_PROGRESS) {
+            return;
+        }
+
+        response.setFreeHit(FreeHit.isActive(deliveryRepository
+                .findByInningsIdOrderByDeliveryNumberAsc(innings.getId())));
+
+        Integer limit = innings.getOversLimit();
+        if (limit == null || innings.isSuperOver()) {
+            return;
+        }
+
+        int over = innings.getLegalBalls() / 6 + 1;   // over being bowled
+
+        if ("T20".equalsIgnoreCase(match.getFormat()) && limit == 20) {
+            response.setPowerplay(over <= 6 ? "POWERPLAY" : "NONE");
+            response.setMaxFieldersOutsideCircle(over <= 6 ? 2 : 5);
+        } else if ("ODI".equalsIgnoreCase(match.getFormat()) && limit == 50) {
+            if (over <= 10) {
+                response.setPowerplay("POWERPLAY_1");
+                response.setMaxFieldersOutsideCircle(2);
+            } else if (over <= 40) {
+                response.setPowerplay("POWERPLAY_2");
+                response.setMaxFieldersOutsideCircle(4);
+            } else {
+                response.setPowerplay("POWERPLAY_3");
+                response.setMaxFieldersOutsideCircle(5);
+            }
+        }
+    }
+
     private InningsResponse convertToResponse(Innings innings) {
 
         InningsResponse response = new InningsResponse();
@@ -480,6 +554,7 @@ public class InningsService {
         response.setStatus(innings.getStatus().name());
         response.setDeclared(innings.isDeclared());
         response.setSuperOver(innings.isSuperOver());
+        applyLimitedOversPhase(innings, response);
 
         // Display completed overs in cricket notation
         int legalBalls = innings.getLegalBalls();

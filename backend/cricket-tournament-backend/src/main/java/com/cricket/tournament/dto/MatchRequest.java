@@ -38,6 +38,13 @@ public class MatchRequest {
 
     private Boolean consecutiveOverRestriction;
 
+    @jakarta.validation.constraints.Min(value = 1, message = "A Test lasts 1 to 5 days")
+    @jakarta.validation.constraints.Max(value = 5, message = "A Test lasts 1 to 5 days")
+    private Integer scheduledDays;
+
+    public Integer getScheduledDays() { return scheduledDays; }
+    public void setScheduledDays(Integer scheduledDays) { this.scheduledDays = scheduledDays; }
+
     private Boolean superOverEnabled;
 
     public Boolean getSuperOverEnabled() {

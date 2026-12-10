@@ -33,10 +33,29 @@ public class PlayerController {
 
     // Retrieve all players belonging to a team
     @GetMapping("/teams/{teamId}/players")
-    public List<PlayerResponse> getPlayersByTeam(
-            @PathVariable Long teamId) {
+    public org.springframework.http.ResponseEntity<List<PlayerResponse>> getPlayersByTeam(
+            @PathVariable Long teamId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
 
-        return playerService.getPlayersByTeam(teamId);
+        return com.cricket.tournament.util.PageUtil.respond(
+                playerService.getPlayersByTeam(teamId), page, size);
+    }
+
+    // Edit a player
+    @PutMapping("/players/{playerId}")
+    public PlayerResponse updatePlayer(
+            @PathVariable Long playerId,
+            @Valid @RequestBody PlayerRequest request) {
+
+        return playerService.updatePlayer(playerId, request);
+    }
+
+    // Delete a player who has not played
+    @DeleteMapping("/players/{playerId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deletePlayer(@PathVariable Long playerId) {
+        playerService.deletePlayer(playerId);
     }
 
     // Retrieve one player by ID

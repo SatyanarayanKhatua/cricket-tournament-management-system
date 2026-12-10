@@ -33,6 +33,11 @@ public class TournamentRequest {
         return !endDate.isBefore(startDate);
     }
 
+    private Boolean playoffsEnabled;
+
+    public Boolean getPlayoffsEnabled() { return playoffsEnabled; }
+    public void setPlayoffsEnabled(Boolean playoffsEnabled) { this.playoffsEnabled = playoffsEnabled; }
+
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public String getLocation() { return location; }

@@ -32,10 +32,22 @@ public class BallDeliveryController {
 
     // Retrieve all deliveries for an innings
     @GetMapping
-    public List<BallDeliveryResponse> getDeliveries(
+    public org.springframework.http.ResponseEntity<List<BallDeliveryResponse>> getDeliveries(
+            @PathVariable Long inningsId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+
+        return com.cricket.tournament.util.PageUtil.respond(
+                ballDeliveryService.getDeliveries(inningsId), page, size);
+    }
+
+    // Undo the most recent delivery (to correct a mistake, undo and re-enter)
+    @DeleteMapping("/last")
+    public BallDeliveryResponse undoLastDelivery(
             @PathVariable Long inningsId) {
 
-        return ballDeliveryService.getDeliveries(inningsId);
+        return ballDeliveryService.undoLastDelivery(inningsId);
     }
+
 }
 

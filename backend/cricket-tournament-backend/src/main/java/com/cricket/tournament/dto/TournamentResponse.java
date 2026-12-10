@@ -14,6 +14,19 @@ public class TournamentResponse {
     private final LocalDate endDate;
 
     private String status = "UPCOMING";
+    private boolean playoffsEnabled;
+    private Long championTeamId;
+    private String championTeamName;
+
+    public boolean isPlayoffsEnabled() { return playoffsEnabled; }
+    public Long getChampionTeamId() { return championTeamId; }
+    public String getChampionTeamName() { return championTeamName; }
+
+    public TournamentResponse withChampion(Long teamId, String teamName) {
+        this.championTeamId = teamId;
+        this.championTeamName = teamName;
+        return this;
+    }
 
     public String getStatus() { return status; }
 
@@ -29,6 +42,7 @@ public class TournamentResponse {
         this.format = tournament.getFormat();
         this.startDate = tournament.getStartDate();
         this.endDate = tournament.getEndDate();
+        this.playoffsEnabled = tournament.isPlayoffsEnabled();
     }
 
     public Long getId() { return id; }

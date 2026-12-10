@@ -27,12 +27,15 @@ public class BowlerSelectionService {
     private final InningsRepository inningsRepository;
     private final PlayerRepository playerRepository;
     private final BallDeliveryRepository deliveryRepository;
+    private final MatchSetupService matchSetupService;
 
     public BowlerSelectionService(
             InningsRepository inningsRepository,
             PlayerRepository playerRepository,
-            BallDeliveryRepository deliveryRepository) {
+            BallDeliveryRepository deliveryRepository,
+            MatchSetupService matchSetupService) {
 
+        this.matchSetupService = matchSetupService;
         this.inningsRepository = inningsRepository;
         this.playerRepository = playerRepository;
         this.deliveryRepository = deliveryRepository;
@@ -59,6 +62,8 @@ public class BowlerSelectionService {
                 .isConsecutiveOverRestriction()
                         ? getPreviousOverBowlerId(inningsId) : null;
         Map<Long, Integer> oversByBowler = completedOversByBowler(innings);
+        java.util.Set<Long> xi = matchSetupService
+                .playingIds(innings.getMatch().getId());
 
         return playerRepository
                 .findByTeamId(innings.getBowlingTeam().getId())
@@ -69,6 +74,7 @@ public class BowlerSelectionService {
                         || !player.getId().equals(previousBowlerId))
                 .filter(player -> !hasReachedQuota(
                         innings, oversByBowler, player.getId()))
+                .filter(player -> xi.isEmpty() || xi.contains(player.getId()))
                 .map(player -> new EligibleBowlerResponse(
                         player.getId(),
                         player.getName(),
@@ -116,6 +122,8 @@ public class BowlerSelectionService {
                     HttpStatus.BAD_REQUEST,
                     "Selected bowler must belong to the bowling team");
         }
+
+        matchSetupService.requireInPlayingXi(innings.getMatch().getId(), bowler);
 
         if (hasReachedQuota(innings, completedOversByBowler(innings), bowlerId)) {
             throw new ResponseStatusException(

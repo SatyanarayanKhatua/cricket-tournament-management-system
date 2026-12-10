@@ -68,8 +68,21 @@ public BatterFiguresResponse getBatterFigures(
     // 4. Calculate the batter's figures.
     for (BallDelivery delivery : deliveries) {
 
-        // Count only deliveries faced by this batter.
-        if (!delivery.getStriker().getId().equals(batterId)) {
+        // Track dismissals of this batter (striker or non-striker end).
+        // A retired-hurt batter is not out and may return.
+        if (delivery.isWicket()
+                && delivery.getDismissedPlayer() != null
+                && delivery.getDismissedPlayer()
+                        .getId().equals(batterId)) {
+
+            out = !"RETIRED_HURT".equalsIgnoreCase(
+                    delivery.getDismissalType());
+            dismissalType = delivery.getDismissalType();
+        }
+
+        // Count only live deliveries faced by this batter.
+        if (delivery.isDead()
+                || !delivery.getStriker().getId().equals(batterId)) {
             continue;
         }
 
@@ -91,15 +104,7 @@ public BatterFiguresResponse getBatterFigures(
             sixes++;
         }
 
-        // Track dismissals of this batter.
-        if (delivery.isWicket()
-                && delivery.getDismissedPlayer() != null
-                && delivery.getDismissedPlayer()
-                        .getId().equals(batterId)) {
 
-            out = true;
-            dismissalType = delivery.getDismissalType();
-        }
     }
 
     // 5. Calculate strike rate.

@@ -34,6 +34,49 @@ public class MatchResponse {
     private String customRules;
     private boolean superOverEnabled;
     private boolean followOnEnforced;
+    private String stage;
+    private Integer scheduledDays;
+    private Integer currentDay;
+    private Integer currentSession;
+    private Integer revisedTarget;
+
+    public String getStage() { return stage; }
+    public Integer getScheduledDays() { return scheduledDays; }
+    public Integer getCurrentDay() { return currentDay; }
+    public Integer getCurrentSession() { return currentSession; }
+    public Integer getRevisedTarget() { return revisedTarget; }
+
+    public void setSchedule(String stage, Integer scheduledDays, Integer day,
+            Integer session, Integer revisedTarget) {
+        this.stage = stage;
+        this.scheduledDays = scheduledDays;
+        this.currentDay = day;
+        this.currentSession = session;
+        this.revisedTarget = revisedTarget;
+    }
+
+    private Long tossWinnerTeamId;
+    private String tossWinnerTeamName;
+    private String tossDecision;
+    private Long playerOfTheMatchId;
+    private String playerOfTheMatchName;
+
+    public Long getTossWinnerTeamId() { return tossWinnerTeamId; }
+    public String getTossWinnerTeamName() { return tossWinnerTeamName; }
+    public String getTossDecision() { return tossDecision; }
+    public Long getPlayerOfTheMatchId() { return playerOfTheMatchId; }
+    public String getPlayerOfTheMatchName() { return playerOfTheMatchName; }
+
+    public void setToss(Long teamId, String teamName, String decision) {
+        this.tossWinnerTeamId = teamId;
+        this.tossWinnerTeamName = teamName;
+        this.tossDecision = decision;
+    }
+
+    public void setPlayerOfTheMatch(Long id, String name) {
+        this.playerOfTheMatchId = id;
+        this.playerOfTheMatchName = name;
+    }
 
     public boolean isSuperOverEnabled() { return superOverEnabled; }
     public void setSuperOverEnabled(boolean v) { this.superOverEnabled = v; }

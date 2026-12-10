@@ -87,6 +87,15 @@ public class Innings {
     @Column(name = "bowler_selection_required", nullable = false)
     private boolean bowlerSelectionRequired = false;
 
+    // Optimistic locking: a stale save (two scorers at once) is rejected.
+    @jakarta.persistence.Version
+    @Column(name = "version", nullable = false, columnDefinition = "bigint default 0")
+    private Long version = 0L;
+
+    public Long getVersion() {
+        return version;
+    }
+
     // Super-over innings (tied limited-overs match): 1 over, 2 wickets.
     @Column(name = "super_over", nullable = false,
             columnDefinition = "boolean default false")

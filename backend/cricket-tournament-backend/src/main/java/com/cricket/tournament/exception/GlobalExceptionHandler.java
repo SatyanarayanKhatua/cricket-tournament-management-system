@@ -111,6 +111,18 @@ public class GlobalExceptionHandler {
                         + "(duplicate value or record still in use)");
     }
 
+    // Two scorers changed the same innings at once; the second save loses.
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> handleOptimisticLock(
+            org.springframework.orm.ObjectOptimisticLockingFailureException exception) {
+
+        logger.warn("Optimistic locking conflict", exception);
+
+        return build(HttpStatus.CONFLICT,
+                "Someone else updated this innings at the same time. "
+                        + "Refresh the scoreboard and try again.");
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpected(
             Exception exception) throws Exception {

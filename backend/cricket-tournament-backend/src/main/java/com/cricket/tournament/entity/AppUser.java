@@ -1,6 +1,9 @@
 package com.cricket.tournament.entity;
 
+import java.time.LocalDateTime;
+
 import com.cricket.tournament.enums.UserRole;
+import com.cricket.tournament.enums.UserStatus;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -29,13 +32,26 @@ public class AppUser {
     @Column(nullable = false, length = 20)
     private UserRole role;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private UserStatus status = UserStatus.ACTIVE;
+
+    // Incremented on logout / password change / reset to invalidate old tokens.
+    @Column(nullable = false)
+    private int tokenVersion = 0;
+
+    @Column(nullable = false)
+    private LocalDateTime createdAt = LocalDateTime.now();
+
     public AppUser() {
     }
 
-    public AppUser(String username, String passwordHash, UserRole role) {
+    public AppUser(String username, String passwordHash, UserRole role,
+            UserStatus status) {
         this.username = username;
         this.passwordHash = passwordHash;
         this.role = role;
+        this.status = status;
     }
 
     public Long getId() { return id; }
@@ -45,4 +61,9 @@ public class AppUser {
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public UserRole getRole() { return role; }
     public void setRole(UserRole role) { this.role = role; }
+    public UserStatus getStatus() { return status; }
+    public void setStatus(UserStatus status) { this.status = status; }
+    public int getTokenVersion() { return tokenVersion; }
+    public void setTokenVersion(int tokenVersion) { this.tokenVersion = tokenVersion; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
 }

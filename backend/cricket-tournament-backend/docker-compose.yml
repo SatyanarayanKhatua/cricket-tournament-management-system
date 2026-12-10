@@ -1,0 +1,37 @@
+# Local stack: PostgreSQL + the backend.
+#   cp .env.example .env   (set DB_PASSWORD, JWT_SECRET, ADMIN_PASSWORD)
+#   docker compose up --build
+# The API is then at http://localhost:8081 and the docs at /swagger-ui.html.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: cricket_tournament
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d cricket_tournament"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/cricket_tournament
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+    ports:
+      - "8081:8081"
+
+volumes:
+  pgdata:

@@ -33,10 +33,29 @@ public class TeamController {
 
     // Get all teams belonging to a tournament
     @GetMapping("/tournaments/{tournamentId}/teams")
-    public List<TeamResponse> getTeamsByTournament(
-            @PathVariable Long tournamentId) {
+    public org.springframework.http.ResponseEntity<List<TeamResponse>> getTeamsByTournament(
+            @PathVariable Long tournamentId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
 
-        return teamService.getTeamsByTournament(tournamentId);
+        return com.cricket.tournament.util.PageUtil.respond(
+                teamService.getTeamsByTournament(tournamentId), page, size);
+    }
+
+    // Edit a team
+    @PutMapping("/teams/{teamId}")
+    public TeamResponse updateTeam(
+            @PathVariable Long teamId,
+            @Valid @RequestBody TeamRequest request) {
+
+        return teamService.updateTeam(teamId, request);
+    }
+
+    // Delete a team that has no matches
+    @DeleteMapping("/teams/{teamId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteTeam(@PathVariable Long teamId) {
+        teamService.deleteTeam(teamId);
     }
 
     // Points table for a tournament

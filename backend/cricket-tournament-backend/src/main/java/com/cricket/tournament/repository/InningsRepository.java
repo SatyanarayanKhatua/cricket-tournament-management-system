@@ -17,6 +17,15 @@ public interface InningsRepository extends JpaRepository<Innings, Long> {
             int inningsNumber
     );
 
+    boolean existsByMatchId(Long matchId);
+
+    // Is the player currently at the crease or bowling in any innings?
+    @org.springframework.data.jpa.repository.Query(
+            "select count(i) > 0 from Innings i where i.striker.id = :id"
+            + " or i.nonStriker.id = :id or i.currentBowler.id = :id")
+    boolean existsByPlayerInvolved(
+            @org.springframework.data.repository.query.Param("id") Long playerId);
+
     // Check whether an innings number already exists for a match.
     boolean existsByMatchIdAndInningsNumber(
             Long matchId,
