@@ -508,6 +508,66 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.consecutiveOverRestriction").value(false));
     }
 
+    private String runOut(long dismissed, long fielder, long incoming, String end, boolean crossed) {
+        return ",\"wicket\":true,\"dismissalType\":\"RUN_OUT\",\"dismissedPlayerId\":" + dismissed
+                + ",\"fielderId\":" + fielder + ",\"incomingBatterId\":" + incoming
+                + ",\"runOutEnd\":\"" + end + "\",\"battersCrossed\":" + crossed;
+    }
+
+    private void assertCrease(long innings, long match, long striker, long nonStriker) throws Exception {
+        mvc.perform(get("/api/matches/" + match + "/innings/" + innings))
+                .andExpect(jsonPath("$.strikerId").value(striker))
+                .andExpect(jsonPath("$.nonStrikerId").value(nonStriker));
+    }
+
+    @Test
+    void runOutPositionsFollowEndAndCrossing() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Eta");
+        long tb = createTeam(tid, "Theta");
+        List<Long> a = createPlayers(ta, "H");
+        List<Long> b = createPlayers(tb, "J");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 5);
+        long in1 = startInnings(match, 1, ta, tb, a.get(5), a.get(6));
+        selectBowler(in1, b.get(0));
+        long fielder = b.get(2);
+
+        // 1 run completed, then a6 (now at striker's end) is run out at the
+        // bowler's end after crossing: survivor a5 faces, a7 is non-striker
+        ball(in1, a.get(5), a.get(6), b.get(0),
+                ",\"batRuns\":1" + runOut(a.get(6), fielder, a.get(7), "NON_STRIKER_END", true))
+                .andExpect(status().isOk());
+        assertCrease(in1, match, a.get(5), a.get(7));
+
+        // striker sent back and run out at his own end, not crossed: new batter faces
+        ball(in1, a.get(5), a.get(7), b.get(0),
+                runOut(a.get(5), fielder, a.get(8), "STRIKER_END", false))
+                .andExpect(status().isOk());
+        assertCrease(in1, match, a.get(8), a.get(7));
+
+        // dismissed batter inconsistent with end/crossing is rejected, state unchanged
+        ball(in1, a.get(8), a.get(7), b.get(0),
+                runOut(a.get(7), fielder, a.get(9), "STRIKER_END", false))
+                .andExpect(status().isBadRequest());
+        assertCrease(in1, match, a.get(8), a.get(7));
+
+        // non-striker run out at the bowler's end, not crossed: striker keeps strike
+        ball(in1, a.get(8), a.get(7), b.get(0),
+                runOut(a.get(7), fielder, a.get(9), "NON_STRIKER_END", false))
+                .andExpect(status().isOk());
+        assertCrease(in1, match, a.get(8), a.get(9));
+
+        // wide with one extra run run: batters crossed, strike rotates
+        ball(in1, a.get(8), a.get(9), b.get(0), ",\"wideRuns\":2").andExpect(status().isOk());
+        assertCrease(in1, match, a.get(9), a.get(8));
+
+        // runs cannot be recorded with a caught dismissal
+        ball(in1, a.get(9), a.get(8), b.get(0),
+                ",\"batRuns\":1,\"wicket\":true,\"dismissalType\":\"CAUGHT\",\"dismissedPlayerId\":"
+                        + a.get(9) + ",\"fielderId\":" + fielder + ",\"incomingBatterId\":" + a.get(10))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test
     void tiedMatchHasNoWinner() throws Exception {
         long tid = createTournament("CUSTOM");

@@ -243,6 +243,14 @@ public class BallDeliveryService {
             
          }
          
+     if (request.isWicket()
+             && "RUN_OUT".equalsIgnoreCase(request.getDismissalType())) {
+         runOutSurvivor(striker, nonStriker,
+                 request.getBatRuns() + request.getByeRuns()
+                         + request.getLegByeRuns()
+                         + Math.max(0, request.getWideRuns() - 1),
+                 request, dismissedPlayer);
+     }
 
      } else if (request.getDismissedPlayerId() != null
              || request.getDismissalType() != null
@@ -344,9 +352,12 @@ public class BallDeliveryService {
         }
         
      // 11. Calculate completed runs and determine over completion.
+        // Runs physically run: bat runs, byes, leg-byes, and the runs run
+        // on a wide (everything above the 1 penalty run for the wide itself).
         int completedRuns = request.getBatRuns()
                 + request.getByeRuns()
-                + request.getLegByeRuns();
+                + request.getLegByeRuns()
+                + Math.max(0, request.getWideRuns() - 1);
 
         boolean overFinished = legalDelivery
                 && innings.getLegalBalls() > 0
@@ -434,56 +445,18 @@ public class BallDeliveryService {
 
             if (runOut) {
 
-                /*
-                 * The saved striker and non-striker represent the original
-                 * positions at the start of this delivery.
-                 *
-                 * First determine the positions after the completed runs.
-                 */
-                Player strikerAtDismissal = striker;
-                Player nonStrikerAtDismissal = nonStriker;
+                // The incoming batter takes the end where the run-out
+                // happened and the surviving batter takes the other end.
+                // Whoever is at the striker's end faces the next ball.
+                Player survivor = runOutSurvivor(striker, nonStriker,
+                        completedRuns, request, dismissedPlayer);
 
-                if (completedRuns % 2 != 0) {
-                    strikerAtDismissal = nonStriker;
-                    nonStrikerAtDismissal = striker;
-                }
-
-                /*
-                 * If the batters crossed during an additional,
-                 * unfinished run before the wicket was broken,
-                 * their positions may have changed again.
-                 *
-                 * This Boolean-based handling is intended for the
-                 * current MVP and does not cover every possible
-                 * multi-run scenario.
-                 */
-                if (Boolean.TRUE.equals(request.getBattersCrossed())) {
-                    Player currentStriker = strikerAtDismissal;
-
-                    strikerAtDismissal = nonStrikerAtDismissal;
-                    nonStrikerAtDismissal = currentStriker;
-                }
-
-                /*
-                 * Replace the dismissed batter at the position
-                 * they occupied when the wicket was broken.
-                 */
-                if (dismissedPlayer.getId()
-                        .equals(strikerAtDismissal.getId())) {
-
+                if ("STRIKER_END".equalsIgnoreCase(request.getRunOutEnd())) {
                     innings.setStriker(incomingBatter);
-                    innings.setNonStriker(nonStrikerAtDismissal);
-
-                } else if (dismissedPlayer.getId()
-                        .equals(nonStrikerAtDismissal.getId())) {
-
-                    innings.setStriker(strikerAtDismissal);
-                    innings.setNonStriker(incomingBatter);
-
+                    innings.setNonStriker(survivor);
                 } else {
-                    throw new ResponseStatusException(
-                            HttpStatus.BAD_REQUEST,
-                            "Dismissed batter position could not be determined");
+                    innings.setStriker(survivor);
+                    innings.setNonStriker(incomingBatter);
                 }
 
             } else {
@@ -614,6 +587,18 @@ public class BallDeliveryService {
                     HttpStatus.BAD_REQUEST,
                     "Only run out is supported for wickets on wides or no-balls in this MVP");
         }
+        // Runs are not scored on a ball that ends with a non-run-out dismissal
+        // (the ball is dead), so completed runs cannot be recorded with it.
+        if (request.isWicket()
+                && request.getDismissalType() != null
+                && !"RUN_OUT".equalsIgnoreCase(request.getDismissalType())
+                && (request.getBatRuns() > 0 || request.getByeRuns() > 0
+                        || request.getLegByeRuns() > 0)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Bat runs, byes and leg-byes cannot be recorded with a dismissal other than run out");
+        }
      // Validate the run-out end.
         String runOutEnd = request.getRunOutEnd();
 
@@ -639,6 +624,41 @@ public class BallDeliveryService {
                     HttpStatus.BAD_REQUEST,
                     "Run-out end can only be provided for a run-out dismissal");
         }
+    }
+
+    /**
+     * Works out which batter survives a run-out and checks that the dismissed
+     * batter is consistent with the run-out end and crossing information.
+     *
+     * After the completed runs, one batter is at the striker's end and the
+     * other at the bowler's end. On an unfinished run they head to opposite
+     * ends. If they have crossed, the batter at the striker's end is heading
+     * to the bowler's end (and vice versa); if not, each is still at/returning
+     * to their own end.
+     */
+    private Player runOutSurvivor(Player striker, Player nonStriker,
+            int completedRuns, BallDeliveryRequest request,
+            Player dismissed) {
+
+        boolean swapped = completedRuns % 2 != 0;
+        Player atStrikerEnd = swapped ? nonStriker : striker;
+        Player atBowlerEnd = swapped ? striker : nonStriker;
+
+        boolean strikerEnd =
+                "STRIKER_END".equalsIgnoreCase(request.getRunOutEnd());
+        boolean crossed = Boolean.TRUE.equals(request.getBattersCrossed());
+
+        Player expected = strikerEnd
+                ? (crossed ? atBowlerEnd : atStrikerEnd)
+                : (crossed ? atStrikerEnd : atBowlerEnd);
+
+        if (!expected.getId().equals(dismissed.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Dismissed batter does not match the run-out end and crossing information");
+        }
+
+        return dismissed.getId().equals(striker.getId()) ? nonStriker : striker;
     }
 
     private boolean isSupportedDismissal(String type) {
