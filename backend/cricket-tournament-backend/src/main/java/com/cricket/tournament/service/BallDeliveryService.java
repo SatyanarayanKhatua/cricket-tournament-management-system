@@ -1,6 +1,7 @@
 package com.cricket.tournament.service;
 
 import com.cricket.tournament.enums.InningsStatus;
+import com.cricket.tournament.util.TargetCalculator;
 
 import com.cricket.tournament.dto.BallDeliveryRequest;
 
@@ -384,7 +385,7 @@ public class BallDeliveryService {
                 && innings.getLegalBalls()
                         >= innings.getOversLimit() * 6;
 
-        boolean wicketsFinished = innings.getWickets() >= Innings.MAX_WICKETS;
+        boolean wicketsFinished = innings.getWickets() >= innings.maxWickets();
 
         boolean targetReached = false;
 
@@ -393,8 +394,25 @@ public class BallDeliveryService {
         boolean testMatch = "TEST".equalsIgnoreCase(
                 innings.getMatch().getFormat());
 
-        if ((!testMatch && innings.getInningsNumber() == 2)
-                || (testMatch && innings.getInningsNumber() == 4)) {
+        if (!testMatch && (innings.getInningsNumber() == 2
+                || (innings.isSuperOver() && innings.getInningsNumber() == 4))) {
+
+            // Limited overs: beat the (possibly revised) target of the
+            // innings being chased; a super over chases the previous innings.
+            int chasedNumber = innings.getInningsNumber() - 1;
+            Innings chased = inningsRepository
+                    .findByMatchIdOrderByInningsNumberAsc(
+                            innings.getMatch().getId())
+                    .stream()
+                    .filter(i -> i.getInningsNumber() == chasedNumber)
+                    .findFirst()
+                    .orElse(null);
+
+            targetReached = chased != null
+                    && innings.getTotalRuns()
+                            >= TargetCalculator.target(chased, innings);
+
+        } else if (testMatch && innings.getInningsNumber() == 4) {
 
             List<Innings> matchInnings = inningsRepository
                     .findByMatchIdOrderByInningsNumberAsc(

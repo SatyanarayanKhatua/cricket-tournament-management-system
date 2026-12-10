@@ -32,6 +32,13 @@ public class MatchResponse {
     private Integer maxOversPerBowler;
     private boolean consecutiveOverRestriction;
     private String customRules;
+    private boolean superOverEnabled;
+    private boolean followOnEnforced;
+
+    public boolean isSuperOverEnabled() { return superOverEnabled; }
+    public void setSuperOverEnabled(boolean v) { this.superOverEnabled = v; }
+    public boolean isFollowOnEnforced() { return followOnEnforced; }
+    public void setFollowOnEnforced(boolean v) { this.followOnEnforced = v; }
 
     public MatchResponse() {
     }

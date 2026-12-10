@@ -87,6 +87,24 @@ public class Innings {
     @Column(name = "bowler_selection_required", nullable = false)
     private boolean bowlerSelectionRequired = false;
 
+    // Super-over innings (tied limited-overs match): 1 over, 2 wickets.
+    @Column(name = "super_over", nullable = false,
+            columnDefinition = "boolean default false")
+    private boolean superOver = false;
+
+    public boolean isSuperOver() {
+        return superOver;
+    }
+
+    public void setSuperOver(boolean superOver) {
+        this.superOver = superOver;
+    }
+
+    /** Wickets that end this innings: 10, or 2 in a super over. */
+    public int maxWickets() {
+        return superOver ? 2 : MAX_WICKETS;
+    }
+
     public Innings() {
     }
 

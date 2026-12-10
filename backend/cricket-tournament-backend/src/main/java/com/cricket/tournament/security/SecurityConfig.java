@@ -49,6 +49,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/innings/**").hasAnyRole("ADMIN", "SCORER")
                 .requestMatchers("/api/matches/*/innings/**").hasAnyRole("ADMIN", "SCORER")
                 .requestMatchers(HttpMethod.POST, "/api/matches/*/draw").hasAnyRole("ADMIN", "SCORER")
+                .requestMatchers(HttpMethod.POST, "/api/matches/*/cancel").hasAnyRole("ADMIN", "SCORER")
+                .requestMatchers(HttpMethod.POST, "/api/matches/*/follow-on").hasAnyRole("ADMIN", "SCORER")
                 .requestMatchers(HttpMethod.PATCH, "/api/matches/*/overs").hasAnyRole("ADMIN", "SCORER")
                 // everything else that changes data: admin only
                 .anyRequest().hasRole("ADMIN"))

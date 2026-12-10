@@ -57,6 +57,20 @@ public class MatchController {
         return matchService.updateRules(matchId, request);
     }
 
+    // Test matches: make the other side follow on (lead of 200+ runs)
+    @PostMapping("/matches/{matchId}/follow-on")
+    public MatchResponse enforceFollowOn(@PathVariable Long matchId) {
+        return matchService.enforceFollowOn(matchId);
+    }
+
+    // Abandon a scheduled or live match (rain, forfeit, etc.)
+    @PostMapping("/matches/{matchId}/cancel")
+    public MatchResponse cancelMatch(
+            @PathVariable Long matchId,
+            @Valid @RequestBody(required = false) com.cricket.tournament.dto.CancelMatchRequest request) {
+        return matchService.cancelMatch(matchId, request == null ? null : request.getReason());
+    }
+
     // End a Test match as a draw (time ran out).
     @PostMapping("/matches/{matchId}/draw")
     public MatchResponse declareDraw(@PathVariable Long matchId) {

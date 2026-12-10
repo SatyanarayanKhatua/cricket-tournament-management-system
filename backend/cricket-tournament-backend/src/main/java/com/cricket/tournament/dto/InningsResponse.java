@@ -33,6 +33,15 @@ public class InningsResponse {
     // Display overs in cricket notation: 0.1, 1.4, 2.0
     private String oversCompleted;
     private boolean declared;
+    private boolean superOver;
+
+    public boolean isSuperOver() {
+        return superOver;
+    }
+
+    public void setSuperOver(boolean superOver) {
+        this.superOver = superOver;
+    }
 
     public boolean isDeclared() {
         return declared;

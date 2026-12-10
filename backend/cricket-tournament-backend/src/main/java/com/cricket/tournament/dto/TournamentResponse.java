@@ -13,6 +13,15 @@ public class TournamentResponse {
     private final LocalDate startDate;
     private final LocalDate endDate;
 
+    private String status = "UPCOMING";
+
+    public String getStatus() { return status; }
+
+    public TournamentResponse withStatus(String status) {
+        this.status = status;
+        return this;
+    }
+
     public TournamentResponse(Tournament tournament) {
         this.id = tournament.getId();
         this.name = tournament.getName();

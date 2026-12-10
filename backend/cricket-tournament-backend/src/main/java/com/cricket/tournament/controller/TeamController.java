@@ -39,6 +39,14 @@ public class TeamController {
         return teamService.getTeamsByTournament(tournamentId);
     }
 
+    // Points table for a tournament
+    @GetMapping("/tournaments/{tournamentId}/standings")
+    public List<com.cricket.tournament.dto.StandingResponse> getStandings(
+            @PathVariable Long tournamentId) {
+
+        return teamService.getStandings(tournamentId);
+    }
+
     // Get a team by its ID
     @GetMapping("/teams/{teamId}")
     public TeamResponse getTeamById(

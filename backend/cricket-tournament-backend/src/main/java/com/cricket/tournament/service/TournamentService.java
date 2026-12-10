@@ -35,19 +35,39 @@ public class TournamentService {
     public TournamentResponse createTournament(TournamentRequest request) {
         Tournament tournament = new Tournament();
         apply(tournament, request);
-        return new TournamentResponse(tournamentRepository.save(tournament));
+        return respond(tournamentRepository.save(tournament));
+    }
+
+    // Status is derived from the matches: UPCOMING until a match starts,
+    // COMPLETED when every match is finished or cancelled, otherwise ONGOING.
+    private TournamentResponse respond(Tournament tournament) {
+        List<com.cricket.tournament.entity.Match> matches =
+                matchRepository.findByTournamentId(tournament.getId());
+
+        String status;
+        if (matches.stream().allMatch(m ->
+                m.getStatus() == com.cricket.tournament.enums.MatchStatus.SCHEDULED)) {
+            status = "UPCOMING";
+        } else if (matches.stream().allMatch(m ->
+                m.getStatus() == com.cricket.tournament.enums.MatchStatus.COMPLETED
+                        || m.getStatus() == com.cricket.tournament.enums.MatchStatus.CANCELLED)) {
+            status = "COMPLETED";
+        } else {
+            status = "ONGOING";
+        }
+        return new TournamentResponse(tournament).withStatus(status);
     }
 
     @Transactional(readOnly = true)
     public List<TournamentResponse> getAllTournaments() {
         return tournamentRepository.findAll().stream()
-                .map(TournamentResponse::new)
+                .map(this::respond)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public TournamentResponse getTournamentById(Long id) {
-        return new TournamentResponse(find(id));
+        return respond(find(id));
     }
 
     @Transactional
@@ -55,7 +75,7 @@ public class TournamentService {
             Long id, TournamentRequest request) {
         Tournament tournament = find(id);
         apply(tournament, request);
-        return new TournamentResponse(tournamentRepository.save(tournament));
+        return respond(tournamentRepository.save(tournament));
     }
 
     @Transactional

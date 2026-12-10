@@ -84,6 +84,32 @@ public class Match {
     @Column(name = "custom_rules", length = 500)
     private String customRules;
 
+    // Test matches: the side that led by 200+ runs made the other side follow on.
+    @Column(name = "follow_on_enforced", nullable = false,
+            columnDefinition = "boolean default false")
+    private boolean followOnEnforced = false;
+
+    public boolean isFollowOnEnforced() {
+        return followOnEnforced;
+    }
+
+    public void setFollowOnEnforced(boolean followOnEnforced) {
+        this.followOnEnforced = followOnEnforced;
+    }
+
+    // A tied limited-overs match is settled by a super over when enabled.
+    @Column(name = "super_over_enabled", nullable = false,
+            columnDefinition = "boolean default false")
+    private boolean superOverEnabled = false;
+
+    public boolean isSuperOverEnabled() {
+        return superOverEnabled;
+    }
+
+    public void setSuperOverEnabled(boolean superOverEnabled) {
+        this.superOverEnabled = superOverEnabled;
+    }
+
     public Match() {
     }
 

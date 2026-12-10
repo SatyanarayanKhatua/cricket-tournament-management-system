@@ -2,6 +2,7 @@ package com.cricket.tournament.service;
 
 import com.cricket.tournament.enums.MatchStatus;
 import com.cricket.tournament.enums.InningsStatus;
+import com.cricket.tournament.util.TargetCalculator;
 
 import com.cricket.tournament.dto.InningsRequest;
 import com.cricket.tournament.entity.Player;
@@ -15,6 +16,7 @@ import com.cricket.tournament.repository.InningsRepository;
 import com.cricket.tournament.repository.MatchRepository;
 import com.cricket.tournament.repository.TeamRepository;
 
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +24,8 @@ import org.springframework.web.server.ResponseStatusException;
 import com.cricket.tournament.repository.BallDeliveryRepository;
 @Service
 public class InningsService {
+
+    public static final int MIN_PLAYERS_PER_TEAM = 11;
 
     private final InningsRepository inningsRepository;
     private final MatchRepository matchRepository;
@@ -73,7 +77,8 @@ public class InningsService {
                     "Innings number must be between 1 and 4");
         }
 
-        if (!"TEST".equalsIgnoreCase(match.getFormat()) && inningsNumber > 2) {
+        if (!"TEST".equalsIgnoreCase(match.getFormat()) && inningsNumber > 2
+                && !match.isSuperOverEnabled()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Limited-overs matches have only two innings");
@@ -82,6 +87,12 @@ public class InningsService {
 
         
 
+
+        if (inningsRepository.existsByMatchIdAndInningsNumber(matchId, inningsNumber)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Innings " + inningsNumber + " already exists for this match");
+        }
 
         Team battingTeam = teamRepository.findById(
                 request.getBattingTeamId())
@@ -135,6 +146,17 @@ public class InningsService {
                     "Striker and non-striker must be different players");
         }
 
+        // Each side needs a full team of players to play a match.
+        for (Team side : new Team[] {battingTeam, bowlingTeam}) {
+            if (playerRepository.findByTeamId(side.getId()).size()
+                    < MIN_PLAYERS_PER_TEAM) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        side.getName() + " needs at least " + MIN_PLAYERS_PER_TEAM
+                                + " players before a match can be played");
+            }
+        }
+
         // Both opening batters must belong to the batting team.
         if (!striker.getTeam().getId().equals(battingTeam.getId())
                 || !nonStriker.getTeam().getId().equals(battingTeam.getId())) {
@@ -176,20 +198,58 @@ public class InningsService {
                                    "Start the previous innings before starting innings "
                                             + inningsNumber));
 
-            if (!battingTeam.getId().equals(
-                    previousInnings.getBowlingTeam().getId())) {
+            boolean testMatch = "TEST".equalsIgnoreCase(match.getFormat());
 
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "The batting team must be the previous innings' bowling team");
+            // A super over is only played after a tied limited-overs match.
+            if (!testMatch && inningsNumber > 2) {
+                List<Innings> mainInnings = inningsRepository
+                        .findByMatchIdOrderByInningsNumberAsc(matchId);
+                Innings i1 = mainInnings.stream()
+                        .filter(i -> i.getInningsNumber() == 1).findFirst().orElse(null);
+                Innings i2 = mainInnings.stream()
+                        .filter(i -> i.getInningsNumber() == 2).findFirst().orElse(null);
+
+                if (i1 == null || i2 == null
+                        || i1.getStatus() != InningsStatus.COMPLETED
+                        || i2.getStatus() != InningsStatus.COMPLETED
+                        || i2.getTotalRuns() != TargetCalculator.par(i1, i2)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "A super over can only be played after a tied match");
+                }
             }
 
-            if (!bowlingTeam.getId().equals(
-                    previousInnings.getBattingTeam().getId())) {
+            // Normally the sides swap each innings. Exceptions: the side that
+            // chased bats first in a super over, and the follow-on side bats
+            // again straight after its first innings.
+            boolean sameTeamBatsAgain =
+                    (!testMatch && inningsNumber == 3)
+                    || (testMatch && inningsNumber == 3
+                            && match.isFollowOnEnforced());
+
+            Long expectedBatting = sameTeamBatsAgain
+                    ? previousInnings.getBattingTeam().getId()
+                    : previousInnings.getBowlingTeam().getId();
+            Long expectedBowling = sameTeamBatsAgain
+                    ? previousInnings.getBowlingTeam().getId()
+                    : previousInnings.getBattingTeam().getId();
+
+            if (!battingTeam.getId().equals(expectedBatting)) {
 
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
-                        "The bowling team must be the previous innings' batting team");
+                        sameTeamBatsAgain
+                                ? "The batting team must be the previous innings' batting team"
+                                : "The batting team must be the previous innings' bowling team");
+            }
+
+            if (!bowlingTeam.getId().equals(expectedBowling)) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        sameTeamBatsAgain
+                                ? "The bowling team must be the previous innings' bowling team"
+                                : "The bowling team must be the previous innings' batting team");
             }
 
             if (previousInnings.getStatus() != InningsStatus.COMPLETED) {
@@ -237,6 +297,10 @@ public class InningsService {
         // Test matches have no fixed innings overs limit in this MVP.
         if ("TEST".equalsIgnoreCase(match.getFormat())) {
             innings.setOversLimit(null);
+        } else if (inningsNumber > 2) {
+            // Super over: one over, two wickets.
+            innings.setSuperOver(true);
+            innings.setOversLimit(1);
         } else {
             Integer oversLimit = match.getCurrentOvers();
 
@@ -415,6 +479,7 @@ public class InningsService {
         response.setOversLimit(innings.getOversLimit());
         response.setStatus(innings.getStatus().name());
         response.setDeclared(innings.isDeclared());
+        response.setSuperOver(innings.isSuperOver());
 
         // Display completed overs in cricket notation
         int legalBalls = innings.getLegalBalls();
@@ -455,20 +520,24 @@ public class InningsService {
         }
 
         if (innings.getOversLimit() != null
-                && innings.getInningsNumber() == 2) {
+                && (innings.getInningsNumber() == 2
+                        || (innings.isSuperOver()
+                                && innings.getInningsNumber() == 4))) {
 
             Match match = innings.getMatch();
 
             Innings firstInnings = inningsRepository
                     .findByMatchIdOrderByInningsNumberAsc(match.getId())
                     .stream()
-                    .filter(i -> i.getInningsNumber() == 1)
+                    .filter(i -> i.getInningsNumber()
+                            == innings.getInningsNumber() - 1)
                     .findFirst()
                     .orElse(null);
 
             if (firstInnings != null) {
 
-                int target = firstInnings.getTotalRuns() + 1;
+                // Scaled if the chasing innings has fewer overs (rain).
+                int target = TargetCalculator.target(firstInnings, innings);
 
                 int runsLeft = Math.max(
                         0,

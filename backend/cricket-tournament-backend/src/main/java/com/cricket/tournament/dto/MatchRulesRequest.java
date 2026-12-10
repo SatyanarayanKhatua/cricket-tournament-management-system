@@ -11,6 +11,16 @@ public class MatchRulesRequest {
 
     private Boolean consecutiveOverRestriction;
 
+    private Boolean superOverEnabled;
+
+    public Boolean getSuperOverEnabled() {
+        return superOverEnabled;
+    }
+
+    public void setSuperOverEnabled(Boolean superOverEnabled) {
+        this.superOverEnabled = superOverEnabled;
+    }
+
     @Size(max = 500, message = "Custom rules cannot exceed 500 characters")
     private String customRules;
 

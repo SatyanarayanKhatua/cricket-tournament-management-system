@@ -11,7 +11,27 @@ public class TeamResponse {
     private int matchesPlayed;
     private int matchesWon;
 
+    private int matchesLost;
+    private int matchesTied;
+    private int matchesDrawn;
+    private int noResults;
+    private int points;
+
     public TeamResponse() {
+    }
+
+    public int getMatchesLost() { return matchesLost; }
+    public int getMatchesTied() { return matchesTied; }
+    public int getMatchesDrawn() { return matchesDrawn; }
+    public int getNoResults() { return noResults; }
+    public int getPoints() { return points; }
+
+    public void setStandings(int lost, int tied, int drawn, int noResults, int points) {
+        this.matchesLost = lost;
+        this.matchesTied = tied;
+        this.matchesDrawn = drawn;
+        this.noResults = noResults;
+        this.points = points;
     }
 
     public TeamResponse(

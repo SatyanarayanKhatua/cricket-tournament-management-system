@@ -52,8 +52,49 @@ public class Team {
     @PositiveOrZero(message = "Matches won cannot be negative")
     private int matchesWon = 0;
 
+    // Standings: win = 2 points; tie, draw and no result = 1 point each.
+    @jakarta.persistence.Column(columnDefinition = "integer default 0 not null")
+    private int matchesLost = 0;
+    @jakarta.persistence.Column(columnDefinition = "integer default 0 not null")
+    private int matchesTied = 0;
+    @jakarta.persistence.Column(columnDefinition = "integer default 0 not null")
+    private int matchesDrawn = 0;
+    @jakarta.persistence.Column(columnDefinition = "integer default 0 not null")
+    private int noResults = 0;
+    @jakarta.persistence.Column(columnDefinition = "integer default 0 not null")
+    private int points = 0;
+
+    // Net run rate inputs (limited-overs matches only)
+    @jakarta.persistence.Column(columnDefinition = "integer default 0 not null")
+    private int runsScored = 0;
+    @jakarta.persistence.Column(columnDefinition = "integer default 0 not null")
+    private int ballsFaced = 0;
+    @jakarta.persistence.Column(columnDefinition = "integer default 0 not null")
+    private int runsConceded = 0;
+    @jakarta.persistence.Column(columnDefinition = "integer default 0 not null")
+    private int ballsBowled = 0;
+
     public Team() {
     }
+
+    public int getMatchesLost() { return matchesLost; }
+    public void setMatchesLost(int v) { this.matchesLost = v; }
+    public int getMatchesTied() { return matchesTied; }
+    public void setMatchesTied(int v) { this.matchesTied = v; }
+    public int getMatchesDrawn() { return matchesDrawn; }
+    public void setMatchesDrawn(int v) { this.matchesDrawn = v; }
+    public int getNoResults() { return noResults; }
+    public void setNoResults(int v) { this.noResults = v; }
+    public int getPoints() { return points; }
+    public void setPoints(int v) { this.points = v; }
+    public int getRunsScored() { return runsScored; }
+    public void setRunsScored(int v) { this.runsScored = v; }
+    public int getBallsFaced() { return ballsFaced; }
+    public void setBallsFaced(int v) { this.ballsFaced = v; }
+    public int getRunsConceded() { return runsConceded; }
+    public void setRunsConceded(int v) { this.runsConceded = v; }
+    public int getBallsBowled() { return ballsBowled; }
+    public void setBallsBowled(int v) { this.ballsBowled = v; }
 
     public Long getId() {
         return id;

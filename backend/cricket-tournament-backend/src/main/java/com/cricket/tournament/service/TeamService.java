@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.cricket.tournament.dto.TeamRequest;
+import com.cricket.tournament.dto.StandingResponse;
 import com.cricket.tournament.dto.TeamResponse;
 import com.cricket.tournament.entity.Team;
 import com.cricket.tournament.entity.Tournament;
@@ -85,10 +86,50 @@ public class TeamService {
         return convertToResponse(team);
     }
 
+    // Points table: points, then wins, then net run rate, then name.
+    @Transactional(readOnly = true)
+    public List<StandingResponse> getStandings(Long tournamentId) {
+
+        if (!tournamentRepository.existsById(tournamentId)) {
+            throw new ResourceNotFoundException(
+                    "Tournament not found with ID: " + tournamentId);
+        }
+
+        List<Team> teams = new java.util.ArrayList<>(
+                teamRepository.findByTournamentId(tournamentId));
+
+        teams.sort(java.util.Comparator
+                .comparingInt(Team::getPoints).reversed()
+                .thenComparing(java.util.Comparator
+                        .comparingInt(Team::getMatchesWon).reversed())
+                .thenComparing(java.util.Comparator
+                        .comparingDouble(TeamService::netRunRate).reversed())
+                .thenComparing(Team::getName, String.CASE_INSENSITIVE_ORDER));
+
+        List<StandingResponse> table = new java.util.ArrayList<>();
+        int position = 1;
+        for (Team t : teams) {
+            table.add(new StandingResponse(position++, t.getId(), t.getName(),
+                    t.getMatchesPlayed(), t.getMatchesWon(), t.getMatchesLost(),
+                    t.getMatchesTied(), t.getMatchesDrawn(), t.getNoResults(),
+                    t.getPoints(), netRunRate(t)));
+        }
+        return table;
+    }
+
+    // Net run rate = runs per over scored - runs per over conceded.
+    static double netRunRate(Team t) {
+        double scored = t.getBallsFaced() == 0
+                ? 0 : t.getRunsScored() * 6.0 / t.getBallsFaced();
+        double conceded = t.getBallsBowled() == 0
+                ? 0 : t.getRunsConceded() * 6.0 / t.getBallsBowled();
+        return Math.round((scored - conceded) * 1000.0) / 1000.0;
+    }
+
     // Convert a Team entity into a TeamResponse DTO
     private TeamResponse convertToResponse(Team team) {
 
-        return new TeamResponse(
+        TeamResponse response = new TeamResponse(
                 team.getId(),
                 team.getName(),
                 team.getShortName(),
@@ -98,5 +139,9 @@ public class TeamService {
                 team.getMatchesPlayed(),
                 team.getMatchesWon()
         );
+
+        response.setStandings(team.getMatchesLost(), team.getMatchesTied(),
+                team.getMatchesDrawn(), team.getNoResults(), team.getPoints());
+        return response;
     }
 }

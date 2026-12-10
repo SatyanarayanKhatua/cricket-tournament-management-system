@@ -28,12 +28,16 @@ public class MatchService {
     private final TeamRepository teamRepository;
     private final TournamentRepository tournamentRepository;
     private final MatchResultService matchResultService;
+    private final com.cricket.tournament.repository.InningsRepository inningsRepository;
 
     public MatchService(
             MatchRepository matchRepository,
             TeamRepository teamRepository,
             TournamentRepository tournamentRepository,
-            MatchResultService matchResultService) {
+            MatchResultService matchResultService,
+            com.cricket.tournament.repository.InningsRepository inningsRepository) {
+
+        this.inningsRepository = inningsRepository;
 
         this.matchRepository = matchRepository;
         this.teamRepository = teamRepository;
@@ -132,7 +136,7 @@ public class MatchService {
         match.setCurrentOvers(overs);
 
         applyRules(match, request.getMaxOversPerBowler(),
-                request.getConsecutiveOverRestriction(),
+                request.getConsecutiveOverRestriction(), request.getSuperOverEnabled(),
                 request.getCustomRules(), true);
 
         Match savedMatch = matchRepository.save(match);
@@ -172,6 +176,18 @@ public class MatchService {
         return convertToResponse(matchResultService.declareDraw(matchId));
     }
 
+    // Test matches: enforce the follow-on after the first two innings.
+    @Transactional
+    public MatchResponse enforceFollowOn(Long matchId) {
+        return convertToResponse(matchResultService.enforceFollowOn(matchId));
+    }
+
+    // Abandon a scheduled or live match with no result.
+    @Transactional
+    public MatchResponse cancelMatch(Long matchId, String reason) {
+        return convertToResponse(matchResultService.cancelMatch(matchId, reason));
+    }
+
     // Convert the database entity into a response DTO
 
     private MatchResponse convertToResponse(Match match) {
@@ -206,6 +222,8 @@ public class MatchService {
         response.setConsecutiveOverRestriction(
                 match.isConsecutiveOverRestriction());
         response.setCustomRules(match.getCustomRules());
+        response.setSuperOverEnabled(match.isSuperOverEnabled());
+        response.setFollowOnEnforced(match.isFollowOnEnforced());
         return response;
     }
 
@@ -225,14 +243,15 @@ public class MatchService {
         }
 
         applyRules(match, request.getMaxOversPerBowler(),
-                request.getConsecutiveOverRestriction(),
+                request.getConsecutiveOverRestriction(), request.getSuperOverEnabled(),
                 request.getCustomRules(), false);
 
         return convertToResponse(matchRepository.save(match));
     }
 
     private void applyRules(Match match, Integer maxOversPerBowler,
-            Boolean consecutiveRestriction, String customRules,
+            Boolean consecutiveRestriction, Boolean superOverEnabled,
+            String customRules,
             boolean applyDefaults) {
 
         Integer overs = match.getScheduledOvers();
@@ -261,6 +280,14 @@ public class MatchService {
 
         if (consecutiveRestriction != null) {
             match.setConsecutiveOverRestriction(consecutiveRestriction);
+        }
+
+        if (superOverEnabled != null) {
+            if (superOverEnabled && "TEST".equals(match.getFormat())) {
+                throw new IllegalArgumentException(
+                        "Super overs are not used in Test matches");
+            }
+            match.setSuperOverEnabled(superOverEnabled);
         }
 
         if (customRules != null) {
@@ -311,6 +338,22 @@ public class MatchService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Reason must be RAIN, BAD_LIGHT, or OTHER");
+        }
+
+        // An innings already in progress keeps its own copy of the limit,
+        // so it must be updated too, and cannot go below the overs bowled.
+        for (com.cricket.tournament.entity.Innings innings :
+                inningsRepository.findByMatchIdOrderByInningsNumberAsc(matchId)) {
+            if (innings.getStatus()
+                    == com.cricket.tournament.enums.InningsStatus.IN_PROGRESS) {
+                if (innings.getLegalBalls() >= revisedOvers * 6) {
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Revised overs must be more than the overs already bowled in the current innings");
+                }
+                innings.setOversLimit(revisedOvers);
+                inningsRepository.save(innings);
+            }
         }
 
         match.setCurrentOvers(revisedOvers);

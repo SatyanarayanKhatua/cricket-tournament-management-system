@@ -416,6 +416,20 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.matchesPlayed").value(1))
                 .andExpect(jsonPath("$.matchesWon").value(0));
 
+        // points table: winner first with 2 points and a positive net run rate
+        mvc.perform(get("/api/tournaments/" + tid + "/standings"))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].teamId").value(tb))
+                .andExpect(jsonPath("$[0].points").value(2))
+                .andExpect(jsonPath("$[0].won").value(1))
+                .andExpect(jsonPath("$[0].netRunRate").value(org.hamcrest.Matchers.greaterThan(0.0)))
+                .andExpect(jsonPath("$[1].teamId").value(ta))
+                .andExpect(jsonPath("$[1].points").value(0))
+                .andExpect(jsonPath("$[1].lost").value(1))
+                .andExpect(jsonPath("$[1].netRunRate").value(org.hamcrest.Matchers.lessThan(0.0)));
+        mvc.perform(get("/api/tournaments/" + tid))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+
         // completed match: no more innings, overs revision refused
         startInningsExpect(match, 3, ta, tb, a.get(0), a.get(1), 409);
         send(patch("/api/matches/" + match + "/overs"), "{\"revisedOvers\":1,\"reason\":\"RAIN\"}")
@@ -569,6 +583,239 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void matchLifecycleOversRevisionAndCancellation() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Iota");
+        long tb = createTeam(tid, "Kappa");
+        List<Long> a = createPlayers(ta, "I");
+        List<Long> b = createPlayers(tb, "K");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 5);
+        mvc.perform(get("/api/matches/" + match)).andExpect(jsonPath("$.status").value("SCHEDULED"));
+
+        long in1 = startInnings(match, 1, ta, tb, a.get(5), a.get(6));
+        mvc.perform(get("/api/matches/" + match)).andExpect(jsonPath("$.status").value("LIVE"));
+        // the same innings number cannot be started twice
+        send(post("/api/matches/" + match + "/innings"), """
+                {"inningsNumber":1,"battingTeamId":%d,"bowlingTeamId":%d,
+                 "strikerId":%d,"nonStrikerId":%d}""".formatted(ta, tb, a.get(5), a.get(6)))
+                .andExpect(status().isConflict());
+
+        // reducing overs updates the innings already in progress
+        send(patch("/api/matches/" + match + "/overs"), "{\"revisedOvers\":3,\"reason\":\"RAIN\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.currentOvers").value(3));
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in1))
+                .andExpect(jsonPath("$.oversLimit").value(3));
+
+        // cannot reduce to the overs already bowled
+        selectBowler(in1, b.get(0));
+        bowlOver(in1, a.get(5), a.get(6), b.get(0));
+        send(patch("/api/matches/" + match + "/overs"), "{\"revisedOvers\":1,\"reason\":\"RAIN\"}")
+                .andExpect(status().isBadRequest());
+
+        // cancelling a live match ends the innings and records a no-result
+        send(post("/api/matches/" + match + "/cancel"), "{\"reason\":\"Rain\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.resultSummary").value("Match cancelled: Rain"))
+                .andExpect(jsonPath("$.winnerTeamId").doesNotExist());
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in1))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        mvc.perform(get("/api/teams/" + ta))
+                .andExpect(jsonPath("$.matchesPlayed").value(1))
+                .andExpect(jsonPath("$.noResults").value(1))
+                .andExpect(jsonPath("$.points").value(1))
+                .andExpect(jsonPath("$.matchesWon").value(0));
+
+        // nothing further can happen on a cancelled match
+        send(post("/api/matches/" + match + "/cancel"), null).andExpect(status().isConflict());
+        send(post("/api/matches/" + match + "/innings"), """
+                {"inningsNumber":2,"battingTeamId":%d,"bowlingTeamId":%d,
+                 "strikerId":%d,"nonStrikerId":%d}""".formatted(tb, ta, b.get(5), b.get(6)))
+                .andExpect(status().isConflict());
+        ball(in1, a.get(5), a.get(6), b.get(1), "").andExpect(status().isConflict());
+
+        // a scheduled match can be cancelled without a reason
+        long m2 = createMatch(tid, ta, tb, "CUSTOM", 5);
+        send(post("/api/matches/" + m2 + "/cancel"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultSummary").value("Match cancelled"));
+    }
+
+    @Test
+    void tournamentStatusAndMinimumTeamSize() throws Exception {
+        long tid = createTournament("CUSTOM");
+        mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("UPCOMING"));
+        long ta = createTeam(tid, "Lambda");
+        long tb = createTeam(tid, "Mu");
+        List<Long> a = createPlayers(ta, "L");
+        // Mu has no players: the match cannot start
+        long match = createMatch(tid, ta, tb, "CUSTOM", 5);
+        mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("UPCOMING"));
+        startInningsExpect(match, 1, ta, tb, a.get(0), a.get(1), 409);
+
+        List<Long> b = createPlayers(tb, "M");
+        startInnings(match, 1, ta, tb, a.get(5), a.get(6));
+        mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("ONGOING"));
+        send(post("/api/matches/" + match + "/cancel"), null).andExpect(status().isOk());
+        mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("COMPLETED"));
+    }
+
+    private void penaltyThenDots(long innings, long s, long ns, long bowler, int penalty) throws Exception {
+        ball(innings, s, ns, bowler, ",\"penaltyRuns\":" + penalty).andExpect(status().isOk());
+        for (int i = 0; i < 5; i++) {
+            ball(innings, s, ns, bowler, ",\"batRuns\":0").andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void shortenedSecondInningsGetsAScaledTarget() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Nu");
+        long tb = createTeam(tid, "Xi");
+        List<Long> a = createPlayers(ta, "N");
+        List<Long> b = createPlayers(tb, "X");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 2);
+
+        long in1 = startInnings(match, 1, ta, tb, a.get(5), a.get(6));
+        selectBowler(in1, b.get(0));
+        penaltyThenDots(in1, a.get(5), a.get(6), b.get(0), 20);
+        selectBowler(in1, b.get(1));
+        bowlOver(in1, a.get(6), a.get(5), b.get(1));
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in1))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.totalRuns").value(20));
+
+        // rain: 2 overs -> 1 over; 20 runs in 2 overs scales to a target of 11
+        send(patch("/api/matches/" + match + "/overs"), "{\"revisedOvers\":1,\"reason\":\"RAIN\"}")
+                .andExpect(status().isOk());
+        long in2 = startInnings(match, 2, tb, ta, b.get(5), b.get(6));
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in2))
+                .andExpect(jsonPath("$.target").value(11))
+                .andExpect(jsonPath("$.oversLimit").value(1));
+        selectBowler(in2, a.get(0));
+        ball(in2, b.get(5), b.get(6), a.get(0), ",\"penaltyRuns\":10").andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match))
+                .andExpect(jsonPath("$.status").value("LIVE"));
+        ball(in2, b.get(5), b.get(6), a.get(0), ",\"batRuns\":1").andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.winnerTeamId").value(tb))
+                .andExpect(jsonPath("$.resultSummary").value(containsString("revised target 11")));
+    }
+
+    @Test
+    void tiedMatchIsDecidedBySuperOver() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Omicron");
+        long tb = createTeam(tid, "Pi");
+        List<Long> a = createPlayers(ta, "O");
+        List<Long> b = createPlayers(tb, "P");
+        long match = createMatchWithRules(tid, ta, tb, 1, "\"superOverEnabled\":true");
+
+        long in1 = startInnings(match, 1, ta, tb, a.get(5), a.get(6));
+        selectBowler(in1, b.get(0));
+        penaltyThenDots(in1, a.get(5), a.get(6), b.get(0), 5);
+
+        // a super over is not allowed until the match is tied
+        startInningsExpect(match, 3, tb, ta, b.get(5), b.get(6), 409);
+
+        long in2 = startInnings(match, 2, tb, ta, b.get(5), b.get(6));
+        selectBowler(in2, a.get(0));
+        penaltyThenDots(in2, b.get(5), b.get(6), a.get(0), 5);
+
+        // tied: the match stays live, waiting for the super over
+        mvc.perform(get("/api/matches/" + match))
+                .andExpect(jsonPath("$.status").value("LIVE"))
+                .andExpect(jsonPath("$.resultType").doesNotExist());
+
+        // the side that batted second bats first in the super over
+        startInningsExpect(match, 3, ta, tb, a.get(5), a.get(6), 400);
+        long s1 = startInnings(match, 3, tb, ta, b.get(5), b.get(6));
+        mvc.perform(get("/api/matches/" + match + "/innings/" + s1))
+                .andExpect(jsonPath("$.superOver").value(true))
+                .andExpect(jsonPath("$.oversLimit").value(1));
+        selectBowler(s1, a.get(1));
+        penaltyThenDots(s1, b.get(5), b.get(6), a.get(1), 10);
+
+        long s2 = startInnings(match, 4, ta, tb, a.get(5), a.get(6));
+        mvc.perform(get("/api/matches/" + match + "/innings/" + s2))
+                .andExpect(jsonPath("$.target").value(11));
+        selectBowler(s2, b.get(1));
+        penaltyThenDots(s2, a.get(5), a.get(6), b.get(1), 5);
+
+        mvc.perform(get("/api/matches/" + match))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.winnerTeamId").value(tb))
+                .andExpect(jsonPath("$.resultType").value("WON_BY_SUPER_OVER"))
+                .andExpect(jsonPath("$.resultSummary").value(containsString("super over")));
+        // super over runs do not affect net run rate (5 off 6 balls each: level)
+        mvc.perform(get("/api/tournaments/" + tid + "/standings"))
+                .andExpect(jsonPath("$[0].teamId").value(tb))
+                .andExpect(jsonPath("$[0].points").value(2))
+                .andExpect(jsonPath("$[0].netRunRate").value(0.0));
+
+        // super overs cannot be enabled when the rule is off
+        long plain = createMatch(tid, ta, tb, "CUSTOM", 1);
+        startInningsExpect(plain, 3, tb, ta, b.get(5), b.get(6), 400);
+    }
+
+    @Test
+    void followOnIsEnforcedOnlyWithA200RunLead() throws Exception {
+        long[] t = startTest("F");
+        List<Long> a = createPlayers(t[1], "TAF_");
+        List<Long> b = createPlayers(t[2], "TBF_");
+        long match = t[3];
+
+        send(post("/api/matches/" + match + "/follow-on"), null).andExpect(status().isConflict());
+
+        long i1 = startInnings(match, 1, t[1], t[2], a.get(5), a.get(6));
+        selectBowler(i1, b.get(0));
+        ball(i1, a.get(5), a.get(6), b.get(0), ",\"penaltyRuns\":195").andExpect(status().isOk());
+        send(post("/api/matches/" + match + "/innings/" + i1 + "/declare"), null).andExpect(status().isOk());
+        long i2 = startInnings(match, 2, t[2], t[1], b.get(5), b.get(6));
+        selectBowler(i2, a.get(0));
+        send(post("/api/matches/" + match + "/innings/" + i2 + "/declare"), null).andExpect(status().isOk());
+
+        // lead of 195 is not enough
+        send(post("/api/matches/" + match + "/follow-on"), null).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void followOnLetsTheSameSideBatAgainAndDecidesTheResult() throws Exception {
+        long[] t = startTest("G");
+        List<Long> a = createPlayers(t[1], "TAG_");
+        List<Long> b = createPlayers(t[2], "TBG_");
+        long match = t[3];
+
+        long i1 = startInnings(match, 1, t[1], t[2], a.get(5), a.get(6));
+        selectBowler(i1, b.get(0));
+        ball(i1, a.get(5), a.get(6), b.get(0), ",\"penaltyRuns\":200").andExpect(status().isOk());
+        send(post("/api/matches/" + match + "/innings/" + i1 + "/declare"), null).andExpect(status().isOk());
+        long i2 = startInnings(match, 2, t[2], t[1], b.get(5), b.get(6));
+        selectBowler(i2, a.get(0));
+
+        // not yet allowed: the second innings is still in progress
+        send(post("/api/matches/" + match + "/follow-on"), null).andExpect(status().isConflict());
+        send(post("/api/matches/" + match + "/innings/" + i2 + "/declare"), null).andExpect(status().isOk());
+
+        send(post("/api/matches/" + match + "/follow-on"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.followOnEnforced").value(true));
+        send(post("/api/matches/" + match + "/follow-on"), null).andExpect(status().isConflict());
+
+        // normal alternation is now wrong: the follow-on side bats straight away
+        startInningsExpect(match, 3, t[1], t[2], a.get(5), a.get(6), 400);
+        long i3 = startInnings(match, 3, t[2], t[1], b.get(5), b.get(6));
+        send(post("/api/matches/" + match + "/innings/" + i3 + "/declare"), null).andExpect(status().isOk());
+
+        // B made 0 + 0 against A's 200: A wins by an innings and 200 runs
+        mvc.perform(get("/api/matches/" + match))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.winnerTeamId").value(t[1]))
+                .andExpect(jsonPath("$.resultType").value("WON_BY_INNINGS_AND_RUNS"))
+                .andExpect(jsonPath("$.resultSummary").value(containsString("innings and 200 runs")));
+    }
+
+    @Test
     void tiedMatchHasNoWinner() throws Exception {
         long tid = createTournament("CUSTOM");
         long ta = createTeam(tid, "Eps");
@@ -627,6 +874,11 @@ class ApiIntegrationTest {
         long ta = createTeam(tid, "Bat");
         long tb = createTeam(tid, "Bowl");
         List<Long> a = createPlayers(ta, "X");
+        for (int i = 1; i <= 10; i++) {
+            send(post("/api/teams/" + tb + "/players"),
+                    "{\"name\":\"Bt" + i + "\",\"role\":\"BATTER\",\"battingStyle\":\"RIGHT_HAND\"}")
+                    .andExpect(status().isCreated());
+        }
         long ar = id(send(post("/api/teams/" + tb + "/players"),
                 "{\"name\":\"AR\",\"role\":\"All Rounder\",\"battingStyle\":\"RIGHT_HAND\"}")
                 .andExpect(status().isCreated()));
