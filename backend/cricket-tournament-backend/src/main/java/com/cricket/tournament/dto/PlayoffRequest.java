@@ -15,6 +15,24 @@ public class PlayoffRequest {
 
     private Integer scheduledOvers;
 
+    // Who plays whom. Left out, the pairs are seeded from the standings.
+    private java.util.List<@jakarta.validation.Valid Pairing> pairings;
+
+    public static class Pairing {
+        @NotNull(message = "Choose both teams")
+        private Long team1Id;
+        @NotNull(message = "Choose both teams")
+        private Long team2Id;
+
+        public Long getTeam1Id() { return team1Id; }
+        public void setTeam1Id(Long v) { this.team1Id = v; }
+        public Long getTeam2Id() { return team2Id; }
+        public void setTeam2Id(Long v) { this.team2Id = v; }
+    }
+
+    public java.util.List<Pairing> getPairings() { return pairings; }
+    public void setPairings(java.util.List<Pairing> v) { this.pairings = v; }
+
     public LocalDateTime getMatchDateTime() { return matchDateTime; }
     public void setMatchDateTime(LocalDateTime v) { this.matchDateTime = v; }
     public String getVenue() { return venue; }

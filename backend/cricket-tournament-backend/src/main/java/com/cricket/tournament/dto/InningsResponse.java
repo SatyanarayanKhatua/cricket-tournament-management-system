@@ -256,4 +256,19 @@ public class InningsResponse {
     public void setNonStrikerName(String nonStrikerName) {
         this.nonStrikerName = nonStrikerName;
     }
+
+    // Lets a scoring client resume after a reload.
+    private Long currentBowlerId;
+    private String currentBowlerName;
+    private boolean bowlerSelectionRequired;
+
+    public Long getCurrentBowlerId() { return currentBowlerId; }
+    public String getCurrentBowlerName() { return currentBowlerName; }
+    public boolean isBowlerSelectionRequired() { return bowlerSelectionRequired; }
+
+    public void setBowlerState(Long id, String name, boolean selectionRequired) {
+        this.currentBowlerId = id;
+        this.currentBowlerName = name;
+        this.bowlerSelectionRequired = selectionRequired;
+    }
 }

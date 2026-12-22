@@ -241,6 +241,119 @@ class ApiIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    // ---------- replacing a bowler ----------
+
+    @Test
+    void bowlerCanBeReplacedDuringAnOver() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long a = createTeam(tid, "RepA");
+        long b = createTeam(tid, "RepB");
+        List<Long> pa = createPlayers(a, "ra");
+        List<Long> pb = createPlayers(b, "rb");
+        long match = createMatchWithRules(tid, a, b, 5, "\"maxOversPerBowler\":1");
+        long inn = startInnings(match, 1, a, b, pa.get(0), pa.get(1));
+        String base = "/api/innings/" + inn;
+        long first = pb.get(0), second = pb.get(1), third = pb.get(2);
+
+        selectBowler(inn, first);
+        ball(inn, pa.get(0), pa.get(1), first, ",\"batRuns\":0").andExpect(status().is2xxSuccessful());
+
+        send(get(base + "/replacement-bowlers"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.playerId==" + first + ")]", hasSize(0)))
+                .andExpect(jsonPath("$[?(@.playerId==" + second + ")]", hasSize(1)));
+        send(post(base + "/bowler/replacement"), "{\"bowlerId\":" + first + "}")
+                .andExpect(status().isBadRequest());
+        send(post(base + "/bowler/replacement"), "{\"bowlerId\":" + pb.get(10) + "}")
+                .andExpect(status().isBadRequest());           // a batter
+        send(post(base + "/bowler/replacement"), "{\"bowlerId\":" + second + "}")
+                .andExpect(status().isOk());
+
+        for (int i = 0; i < 5; i++) {
+            ball(inn, pa.get(0), pa.get(1), second, ",\"batRuns\":0").andExpect(status().is2xxSuccessful());
+        }
+
+        // the over is finished: neither of the two may bowl the next, and a new over cannot be "replaced"
+        send(get(base + "/eligible-bowlers"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.playerId==" + first + ")]", hasSize(0)))
+                .andExpect(jsonPath("$[?(@.playerId==" + second + ")]", hasSize(0)));
+        send(post(base + "/bowler/replacement"), "{\"bowlerId\":" + third + "}")
+                .andExpect(status().isConflict());
+        send(put(base + "/bowler"), "{\"bowlerId\":" + second + "}").andExpect(status().isBadRequest());
+
+        // with a one-over limit, the single ball used up the first bowler's quota
+        selectBowler(inn, third);
+        for (int i = 0; i < 6; i++) {
+            ball(inn, pa.get(1), pa.get(0), third, ",\"batRuns\":0").andExpect(status().is2xxSuccessful());
+        }
+        send(put(base + "/bowler"), "{\"bowlerId\":" + first + "}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void battersAndKeepersBowlOnlyWhenMarked() throws Exception {
+        long tid = createTournament("T20");
+        long a = createTeam(tid, "CbA");
+        long b = createTeam(tid, "CbB");
+        List<Long> pa = createPlayers(a, "ca");
+        List<Long> pb = createPlayers(b, "cb");
+        long batter = pb.get(10);
+        long inn = startInnings(createMatch(tid, a, b, "T20", 2), 1, a, b, pa.get(0), pa.get(1));
+
+        send(get("/api/innings/" + inn + "/eligible-bowlers"), null)
+                .andExpect(jsonPath("$[?(@.playerId==" + batter + ")]", hasSize(0)));
+        send(put("/api/innings/" + inn + "/bowler"), "{\"bowlerId\":" + batter + "}")
+                .andExpect(status().isBadRequest());
+
+        for (String role : List.of("BATTER", "WICKET_KEEPER")) {
+            long id = id(send(post("/api/teams/" + a + "/players"), """
+                    {"name":"Part %s","role":"%s","battingStyle":"RIGHT_HAND"}""".formatted(role, role))
+                    .andExpect(jsonPath("$.canBowl").value(false)));
+            send(put("/api/players/" + id), """
+                    {"name":"Part %s","role":"%s","battingStyle":"RIGHT_HAND","canBowl":true}"""
+                    .formatted(role, role)).andExpect(jsonPath("$.canBowl").value(true));
+        }
+
+        send(put("/api/players/" + batter), """
+                {"name":"Part timer","role":"BATTER","battingStyle":"RIGHT_HAND","canBowl":true}""")
+                .andExpect(status().isOk());
+        send(get("/api/innings/" + inn + "/eligible-bowlers"), null)
+                .andExpect(jsonPath("$[?(@.playerId==" + batter + ")]", hasSize(1)));
+        selectBowler(inn, batter);
+    }
+
+    // ---------- choosing playoff teams ----------
+
+    @Test
+    void playoffPairsCanBeChosenByTheAdmin() throws Exception {
+        long tid = createTournament("T20");
+        send(put("/api/tournaments/" + tid), """
+                {"name":"Knockout %d","location":"Pune","format":"T20","playoffsEnabled":true,
+                 "startDate":"%s","endDate":"%s"}""".formatted(SEQ.incrementAndGet(),
+                LocalDate.now().plusDays(1), LocalDate.now().plusDays(20))).andExpect(status().isOk());
+        List<Long> teams = new ArrayList<>();
+        for (String name : List.of("K1", "K2", "K3", "K4")) {
+            teams.add(createTeam(tid, name));
+        }
+        long league = createMatch(tid, teams.get(0), teams.get(1), "T20", 2);
+        send(post("/api/matches/" + league + "/cancel"), null).andExpect(status().isOk());
+
+        String url = "/api/tournaments/" + tid + "/playoffs";
+        String body = """
+                {"matchDateTime":"%s","venue":"Oval",
+                 "pairings":[{"team1Id":%d,"team2Id":%d},{"team1Id":%d,"team2Id":%d}]}""";
+        String when = LocalDate.now().plusDays(5) + "T10:00:00";
+
+        send(post(url), body.formatted(when, teams.get(0), teams.get(1), teams.get(1), teams.get(2)))
+                .andExpect(status().isBadRequest());           // a team twice
+        send(post(url), body.formatted(when, teams.get(0), teams.get(1), teams.get(2), 999999L))
+                .andExpect(status().isBadRequest());           // not in the tournament
+        send(post(url), body.formatted(when, teams.get(0), teams.get(1), teams.get(2), teams.get(3)))
+                .andExpect(status().is2xxSuccessful())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].team1Id").value(teams.get(0).intValue()))
+                .andExpect(jsonPath("$[0].team2Id").value(teams.get(1).intValue()))
+                .andExpect(jsonPath("$[1].stage").value("SEMI_FINAL"));
+    }
+
     // ---------- tournaments ----------
 
     @Test

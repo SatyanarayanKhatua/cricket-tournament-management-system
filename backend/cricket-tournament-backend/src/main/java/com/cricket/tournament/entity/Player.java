@@ -35,7 +35,20 @@ public class Player {
     @JoinColumn(name = "team_id", nullable = false)
     private Team team;
 
+    // Optional for batters and wicket keepers; see bowls().
+    @jakarta.persistence.Column(name = "can_bowl", nullable = false)
+    private boolean canBowl;
+
     public Player() {
+    }
+
+    public void setCanBowl(boolean canBowl) {
+        this.canBowl = canBowl;
+    }
+
+    /** Bowlers and all rounders always bowl; anyone else only if marked. */
+    public boolean bowls() {
+        return canBowl || com.cricket.tournament.util.PlayerRoles.canBowl(role);
     }
 
     public Long getId() {

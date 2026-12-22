@@ -17,7 +17,17 @@ public class PlayerRequest {
 
     private String bowlingStyle;
 
+    private boolean canBowl;
+
     public PlayerRequest() {
+    }
+
+    public boolean isCanBowl() {
+        return canBowl;
+    }
+
+    public void setCanBowl(boolean canBowl) {
+        this.canBowl = canBowl;
     }
 
     public String getName() {

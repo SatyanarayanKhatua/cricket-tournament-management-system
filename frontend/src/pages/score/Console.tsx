@@ -1,0 +1,167 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { ApiError, api } from '../../api/client'
+import { useSave } from '../../api/hooks'
+import type { Innings, Match, PlayingXi } from '../../api/types'
+import { Alert, Button, Card, outline } from '../../components/ui'
+import { ballLabel, lastOver, noExtras, runFields, toggleExtra, wicketBody, type Extras } from './delivery'
+import { BowlerDialog, MoreActions, WicketDialog } from './dialogs'
+import { overs, useInningsDetail, type Side } from './useMatchData'
+
+const EXTRA_LABELS: [keyof Extras, string][] = [
+  ['wide', 'Wide'], ['noBall', 'No ball'], ['bye', 'Bye'], ['legBye', 'Leg bye'], ['penalty', '+5 penalty'],
+]
+
+export default function Console({ match, innings, sides, xi }: {
+  match: Match; innings: Innings; sides: readonly [Side, Side]; xi: PlayingXi
+}) {
+  const { deliveries, batting, bowling } = useInningsDetail(innings.id)
+  const [extras, setExtras] = useState<Extras>(noExtras)
+  const [commentary, setCommentary] = useState('')
+  const [dialog, setDialog] = useState<'wicket' | 'more' | 'bowler'>()
+  const [dismissedBowler, setDismissedBowler] = useState(-1)
+  const queryClient = useQueryClient()
+  const undo = useSave(() => setExtras(noExtras))
+
+  const ball = useMutation({
+    mutationFn: (body: object) => api(`/api/innings/${innings.id}/deliveries`, {
+      method: 'POST',
+      body: {
+        strikerId: innings.strikerId, nonStrikerId: innings.nonStrikerId, bowlerId: innings.currentBowlerId,
+        commentary: commentary.trim() || undefined, ...body,
+      },
+    }),
+    onSuccess: () => {
+      setExtras(noExtras)
+      setCommentary('')
+      setDialog(undefined)
+      setDismissedBowler(-1)
+    },
+    // Reload either way: after a lost connection the ball may or may not have been saved.
+    onSettled: () => queryClient.invalidateQueries(),
+  })
+
+  const batSide = sides.find((s) => s.id === innings.battingTeamId)!
+  const bowlSide = sides.find((s) => s.id === innings.bowlingTeamId)!
+  const gone = new Set(batting.data?.filter((b) => b.out && b.dismissalType !== 'RETIRED_HURT').map((b) => b.batterId))
+  const nextBatters = batSide.players.filter((p) => p.id !== innings.strikerId && p.id !== innings.nonStrikerId && !gone.has(p.id))
+
+  const loading = !deliveries.data || !batting.data || !bowling.data
+  // Nothing may be entered until the screen shows the result of the last action.
+  const busy = ball.isPending || undo.isPending || loading
+  const needsBowler = innings.bowlerSelectionRequired || innings.currentBowlerId == null
+  const blocked = busy || needsBowler
+  // The popup opens by itself once per over; closing it leaves a button to reopen it (e.g. to undo first).
+  const bowlerOpen = dialog === 'bowler' || (needsBowler && !dialog && !busy && dismissedBowler !== innings.legalBalls)
+
+  const error = ball.error ?? undo.error ?? deliveries.error ?? batting.error ?? bowling.error
+  const lost = ball.error instanceof ApiError && ball.error.status === 0
+
+  const atCrease = [innings.strikerId, innings.nonStrikerId].map((id, i) => ({
+    name: i ? innings.nonStrikerName : innings.strikerName,
+    figures: batting.data?.find((b) => b.batterId === id),
+  }))
+  const bowler = bowling.data?.find((b) => b.bowlerId === innings.currentBowlerId)
+  const thisOver = lastOver((deliveries.data ?? []).filter((d) => !d.dismissalType?.startsWith('RETIRED')), needsBowler)
+
+  const extraRuns = extras.bye || extras.legBye
+  const score = (runs: number) => ball.mutate(runFields(extras, runs))
+
+  return (
+    <>
+      {error && <Alert>{error.message}{lost && ' Check the score before entering the ball again.'}</Alert>}
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[1fr_1.15fr] lg:gap-4">
+        <div className="flex flex-col gap-3">
+          <Card>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-3xl font-bold lg:text-4xl">
+                {innings.totalRuns}/{innings.wickets} <small className="text-base text-slate-500">({innings.oversCompleted}{innings.oversLimit ? ` / ${innings.oversLimit}` : ''})</small>
+              </p>
+              <div className="text-right">
+                {innings.target != null && <p className="font-bold">Target {innings.target}</p>}
+                {innings.runsLeft != null && (
+                  <p className="font-bold text-emerald-700">
+                    {innings.ballsRemaining != null ? `${innings.runsLeft} from ${innings.ballsRemaining}` : `${innings.runsLeft} to win`}
+                  </p>
+                )}
+                {innings.freeHit && <p className="rounded-full bg-amber-100 px-2 text-xs font-bold text-amber-800">FREE HIT</p>}
+              </div>
+            </div>
+            <div className="mt-2 border-t border-slate-100 pt-2">
+              {atCrease.map((b, i) => (
+                <div key={i} className="flex justify-between">
+                  <span className={i ? '' : 'font-bold'}>{b.name}{i ? '' : ' *'}</span>
+                  <span>{b.figures?.runs ?? 0} ({b.figures?.ballsFaced ?? 0})</span>
+                </div>
+              ))}
+              <div className="mt-1 flex justify-between text-slate-500">
+                <span>{needsBowler ? 'Waiting for a bowler' : innings.currentBowlerName}</span>
+                {!needsBowler && <span>{overs(bowler?.legalBalls ?? 0)}-{bowler?.runsConceded ?? 0}-{bowler?.wickets ?? 0}</span>}
+              </div>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="This over">
+              <span className="mr-1 text-slate-500">This over</span>
+              {thisOver.map((d) => (
+                <span key={d.id} className={`flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 font-bold ${d.wicket ? 'bg-red-600 text-white' : d.batRuns >= 4 ? 'bg-blue-700 text-white' : 'bg-slate-100'}`}>
+                  {ballLabel(d)}
+                </span>
+              ))}
+            </div>
+          </Card>
+        </div>
+
+        <Card>
+          {needsBowler && <Button className="mb-3 w-full" disabled={busy} onClick={() => setDialog('bowler')}>Choose bowler</Button>}
+          <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+            {EXTRA_LABELS.map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={extras[key]} disabled={blocked}
+                onClick={() => setExtras(toggleExtra(extras, key))}
+                className={`cursor-pointer rounded-lg border-2 py-2 font-semibold disabled:opacity-50 ${extras[key] ? 'border-amber-500 bg-amber-100' : 'border-slate-200'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mb-1 font-bold">
+            {extras.wide ? 'Wide: runs also taken' : extraRuns ? 'Byes run' : extras.noBall ? 'No ball: runs off the bat' : 'Runs off the bat'}
+          </p>
+          <div className="grid grid-cols-4 gap-2">
+            {[0, 1, 2, 3, 4, 5, 6].map((n) => (
+              <button key={n} type="button" disabled={blocked || (extraRuns && n === 0)} onClick={() => score(n)}
+                className="cursor-pointer rounded-lg border-2 border-slate-200 py-4 text-2xl font-semibold hover:border-emerald-600 active:bg-emerald-50 disabled:cursor-default disabled:opacity-40 lg:py-5">
+                {n}
+              </button>
+            ))}
+            <button type="button" disabled={blocked} onClick={() => setDialog('wicket')}
+              className="cursor-pointer rounded-lg bg-red-600 text-lg font-bold text-white disabled:opacity-40">
+              WICKET
+            </button>
+          </div>
+          <label className="mt-3 block">
+            <span className="mb-1 block text-xs font-semibold text-slate-600">Commentary (optional)</span>
+            <input className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm" maxLength={255}
+              value={commentary} onChange={(e) => setCommentary(e.target.value)} placeholder="Add a note for this ball" />
+          </label>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Button type="button" className={outline} disabled={busy || !deliveries.data?.length}
+              onClick={() => undo.mutate({ path: `/api/innings/${innings.id}/deliveries/last`, method: 'DELETE' })}>
+              ↶ Undo last ball
+            </Button>
+            <Button type="button" className={outline} disabled={busy} onClick={() => setDialog('more')}>More actions</Button>
+          </div>
+        </Card>
+      </div>
+
+      {bowlerOpen && bowling.data && innings.bowlerSelectionRequired && (
+        <BowlerDialog innings={innings} match={match} figures={bowling.data}
+          onClose={() => { setDialog(undefined); setDismissedBowler(innings.legalBalls) }} />
+      )}
+      {dialog === 'wicket' && (
+        <WicketDialog innings={innings} extras={extras} fielders={bowlSide.players} nextBatters={nextBatters} pending={ball.isPending} error={ball.error}
+          onClose={() => { setDialog(undefined); ball.reset() }} onConfirm={(w) => ball.mutate(wicketBody(extras, w))} />
+      )}
+      {dialog === 'more' && (
+        <MoreActions match={match} innings={innings} sides={sides} nextBatters={nextBatters} xiDefined={xi.defined} onClose={() => setDialog(undefined)} />
+      )}
+    </>
+  )
+}

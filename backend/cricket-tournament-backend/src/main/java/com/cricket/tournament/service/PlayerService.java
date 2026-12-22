@@ -54,6 +54,7 @@ public class PlayerService {
         }
 
         player.setRole(role);
+        player.setCanBowl(request.isCanBowl());
         player.setBattingStyle(
                 PlayerRoles.toToken(request.getBattingStyle()));
 
@@ -95,6 +96,7 @@ public class PlayerService {
 
         player.setName(request.getName().trim());
         player.setRole(role);
+        player.setCanBowl(request.isCanBowl());
         player.setBattingStyle(PlayerRoles.toToken(request.getBattingStyle()));
         String bowlingStyle = request.getBowlingStyle();
         player.setBowlingStyle(bowlingStyle == null || bowlingStyle.isBlank()
@@ -157,7 +159,8 @@ public class PlayerService {
                 player.getBattingStyle(),
                 player.getBowlingStyle(),
                 player.getTeam().getId(),
-                player.getTeam().getName()
+                player.getTeam().getName(),
+                player.bowls()
         );
     }
 }

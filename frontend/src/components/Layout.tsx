@@ -13,6 +13,11 @@ export default function Layout() {
           <NavLink to="/" className={({ isActive }) => (isActive ? 'font-semibold' : 'text-emerald-200')}>
             Home
           </NavLink>
+          {session && (
+            <NavLink to="/score" className={({ isActive }) => (isActive ? 'font-semibold' : 'text-emerald-200')}>
+              Score
+            </NavLink>
+          )}
           {session?.role === 'ADMIN' && (
             <NavLink to="/manage" className={({ isActive }) => (isActive ? 'font-semibold' : 'text-emerald-200')}>
               Manage
