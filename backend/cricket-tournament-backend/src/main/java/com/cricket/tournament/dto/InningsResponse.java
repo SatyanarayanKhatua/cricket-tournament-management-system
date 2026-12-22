@@ -32,6 +32,34 @@ public class InningsResponse {
     
     // Display overs in cricket notation: 0.1, 1.4, 2.0
     private String oversCompleted;
+    private boolean declared;
+    private boolean superOver;
+    private boolean freeHit;
+    private String powerplay;
+    private Integer maxFieldersOutsideCircle;
+
+    public boolean isFreeHit() { return freeHit; }
+    public void setFreeHit(boolean freeHit) { this.freeHit = freeHit; }
+    public String getPowerplay() { return powerplay; }
+    public void setPowerplay(String powerplay) { this.powerplay = powerplay; }
+    public Integer getMaxFieldersOutsideCircle() { return maxFieldersOutsideCircle; }
+    public void setMaxFieldersOutsideCircle(Integer v) { this.maxFieldersOutsideCircle = v; }
+
+    public boolean isSuperOver() {
+        return superOver;
+    }
+
+    public void setSuperOver(boolean superOver) {
+        this.superOver = superOver;
+    }
+
+    public boolean isDeclared() {
+        return declared;
+    }
+
+    public void setDeclared(boolean declared) {
+        this.declared = declared;
+    }
 
     // Second-innings chase statistics
     private Integer target;

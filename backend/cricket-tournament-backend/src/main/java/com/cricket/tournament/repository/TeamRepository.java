@@ -10,6 +10,8 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
 
     List<Team> findByTournamentId(Long tournamentId);
 
+    boolean existsByTournamentId(Long tournamentId);
+
     boolean existsByNameIgnoreCaseAndTournamentId(
             String name,
             Long tournamentId);

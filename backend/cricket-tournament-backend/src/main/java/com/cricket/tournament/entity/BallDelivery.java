@@ -116,6 +116,20 @@ public class BallDelivery {
     
     @Column(name = "batters_crossed")
     private Boolean battersCrossed;
+
+    // A "dead" row records an event between balls (a retirement): it is not
+    // a ball faced or bowled and carries no runs.
+    @Column(name = "dead_ball", nullable = false,
+            columnDefinition = "boolean default false")
+    private boolean dead = false;
+
+    public boolean isDead() {
+        return dead;
+    }
+
+    public void setDead(boolean dead) {
+        this.dead = dead;
+    }
     
     @Column(name = "run_out_end", length = 20)
     private String runOutEnd;

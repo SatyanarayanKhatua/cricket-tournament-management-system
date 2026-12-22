@@ -55,6 +55,23 @@ public class InningsController {
         return response;
     }
     
+    // Declare an innings (Test matches only).
+    @PostMapping("/{inningsId}/declare")
+    public InningsResponse declareInnings(
+            @PathVariable Long matchId,
+            @PathVariable Long inningsId) {
+
+        InningsResponse existing = inningsService.getInningsById(inningsId);
+
+        if (!existing.getMatchId().equals(matchId)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND,
+                    "Innings does not belong to the specified match");
+        }
+
+        return inningsService.declareInnings(inningsId);
+    }
+
  // Assign opening batters to an existing innings.
  @PatchMapping("/{inningsId}/openers")
  public InningsResponse assignOpeningBatters(

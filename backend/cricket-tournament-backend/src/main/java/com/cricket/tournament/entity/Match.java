@@ -4,6 +4,10 @@ import java.time.LocalDateTime;
 import jakarta.persistence.Column;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import com.cricket.tournament.enums.MatchStatus;
+import com.cricket.tournament.enums.ResultType;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -36,8 +40,9 @@ public class Match {
     @NotNull(message = "Match date and time are required")
     private LocalDateTime matchDateTime;
 
-    @NotBlank(message = "Match status is required")
-    private String status = "SCHEDULED";
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private MatchStatus status = MatchStatus.SCHEDULED;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "tournament_id", nullable = false)
@@ -61,13 +66,122 @@ public class Match {
     @JoinColumn(name = "winner_team_id")
     private Team winner;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "result_type", length = 50)
-    private String resultType;
+    private ResultType resultType;
 
     @Column(name = "result_summary", length = 255)
     private String resultSummary;
 
+    // FR-21: configurable rules, locked once the match leaves SCHEDULED
+    @Column(name = "max_overs_per_bowler")
+    private Integer maxOversPerBowler;
+
+    @Column(name = "consecutive_over_restriction", nullable = false,
+            columnDefinition = "boolean default true")
+    private boolean consecutiveOverRestriction = true;
+
+    @Column(name = "custom_rules", length = 500)
+    private String customRules;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20) default 'LEAGUE'")
+    private com.cricket.tournament.enums.MatchStage stage =
+            com.cricket.tournament.enums.MatchStage.LEAGUE;
+
+    // Test matches: length in days (1-5), and where the match has got to.
+    private Integer scheduledDays;
+
+    @Column(name = "current_day", nullable = false, columnDefinition = "integer default 1")
+    private int currentDay = 1;
+
+    @Column(name = "current_session", nullable = false, columnDefinition = "integer default 1")
+    private int currentSession = 1;
+
+    // Target set by the umpires (e.g. from official DLS software) for the chase.
+    private Integer revisedTarget;
+
+    public com.cricket.tournament.enums.MatchStage getStage() { return stage; }
+    public void setStage(com.cricket.tournament.enums.MatchStage stage) { this.stage = stage; }
+    public Integer getScheduledDays() { return scheduledDays; }
+    public void setScheduledDays(Integer scheduledDays) { this.scheduledDays = scheduledDays; }
+    public int getCurrentDay() { return currentDay; }
+    public void setCurrentDay(int currentDay) { this.currentDay = currentDay; }
+    public int getCurrentSession() { return currentSession; }
+    public void setCurrentSession(int currentSession) { this.currentSession = currentSession; }
+    public Integer getRevisedTarget() { return revisedTarget; }
+    public void setRevisedTarget(Integer revisedTarget) { this.revisedTarget = revisedTarget; }
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "toss_winner_team_id")
+    private Team tossWinner;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "toss_decision", length = 10)
+    private com.cricket.tournament.enums.TossDecision tossDecision;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "player_of_match_id")
+    private Player playerOfTheMatch;
+
+    public Team getTossWinner() { return tossWinner; }
+    public void setTossWinner(Team tossWinner) { this.tossWinner = tossWinner; }
+    public com.cricket.tournament.enums.TossDecision getTossDecision() { return tossDecision; }
+    public void setTossDecision(com.cricket.tournament.enums.TossDecision d) { this.tossDecision = d; }
+    public Player getPlayerOfTheMatch() { return playerOfTheMatch; }
+    public void setPlayerOfTheMatch(Player p) { this.playerOfTheMatch = p; }
+
+    // Test matches: the side that led by 200+ runs made the other side follow on.
+    @Column(name = "follow_on_enforced", nullable = false,
+            columnDefinition = "boolean default false")
+    private boolean followOnEnforced = false;
+
+    public boolean isFollowOnEnforced() {
+        return followOnEnforced;
+    }
+
+    public void setFollowOnEnforced(boolean followOnEnforced) {
+        this.followOnEnforced = followOnEnforced;
+    }
+
+    // A tied limited-overs match is settled by a super over when enabled.
+    @Column(name = "super_over_enabled", nullable = false,
+            columnDefinition = "boolean default false")
+    private boolean superOverEnabled = false;
+
+    public boolean isSuperOverEnabled() {
+        return superOverEnabled;
+    }
+
+    public void setSuperOverEnabled(boolean superOverEnabled) {
+        this.superOverEnabled = superOverEnabled;
+    }
+
     public Match() {
+    }
+
+    public Integer getMaxOversPerBowler() {
+        return maxOversPerBowler;
+    }
+
+    public void setMaxOversPerBowler(Integer maxOversPerBowler) {
+        this.maxOversPerBowler = maxOversPerBowler;
+    }
+
+    public boolean isConsecutiveOverRestriction() {
+        return consecutiveOverRestriction;
+    }
+
+    public void setConsecutiveOverRestriction(boolean consecutiveOverRestriction) {
+        this.consecutiveOverRestriction = consecutiveOverRestriction;
+    }
+
+    public String getCustomRules() {
+        return customRules;
+    }
+
+    public void setCustomRules(String customRules) {
+        this.customRules = customRules;
     }
 
     public Long getId() {
@@ -106,11 +220,11 @@ public class Match {
         this.matchDateTime = matchDateTime;
     }
 
-    public String getStatus() {
+    public MatchStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(MatchStatus status) {
         this.status = status;
     }
 
@@ -170,11 +284,11 @@ public class Match {
         this.winner = winner;
     }
 
-    public String getResultType() {
+    public ResultType getResultType() {
         return resultType;
     }
 
-    public void setResultType(String resultType) {
+    public void setResultType(ResultType resultType) {
         this.resultType = resultType;
     }
 
