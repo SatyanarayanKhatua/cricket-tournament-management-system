@@ -186,6 +186,38 @@ class ApiIntegrationTest {
         return send(post("/api/innings/" + inningsId + "/deliveries"), body);
     }
 
+    // ---------- matches across tournaments ----------
+
+    @Test
+    void matchesCanBeListedByStatusAcrossTournaments() throws Exception {
+        long t1 = createTournament("T20");
+        long a = createTeam(t1, "LiveA");
+        long b = createTeam(t1, "LiveB");
+        List<Long> pa = createPlayers(a, "la");
+        createPlayers(b, "lb");
+        long live = createMatch(t1, a, b, "T20", 2);
+        startInnings(live, 1, a, b, pa.get(0), pa.get(1));
+
+        long t2 = createTournament("T20");
+        long scheduled = createMatch(t2,
+                createTeam(t2, "LaterA"), createTeam(t2, "LaterB"), "T20", 2);
+
+        // public, filtered by status
+        mvc.perform(get("/api/matches?status=LIVE")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + live + ")]", hasSize(1)))
+                .andExpect(jsonPath("$[?(@.id==" + scheduled + ")]", hasSize(0)))
+                .andExpect(jsonPath("$[?(@.status!='LIVE')]", hasSize(0)));
+
+        // no filter returns every tournament's matches
+        mvc.perform(get("/api/matches")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + live + ")]", hasSize(1)))
+                .andExpect(jsonPath("$[?(@.id==" + scheduled + ")]", hasSize(1)));
+
+        mvc.perform(get("/api/matches?page=0&size=1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get("/api/matches?status=NOPE")).andExpect(status().isBadRequest());
+    }
+
     // ---------- tournaments ----------
 
     @Test
