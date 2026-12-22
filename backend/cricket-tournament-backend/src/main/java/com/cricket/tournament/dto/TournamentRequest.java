@@ -3,7 +3,6 @@ package com.cricket.tournament.dto;
 import java.time.LocalDate;
 
 import jakarta.validation.constraints.AssertTrue;
-import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -19,7 +18,6 @@ public class TournamentRequest {
     private String format;
 
     @NotNull(message = "Start date is required")
-    @FutureOrPresent(message = "Start date cannot be in the past")
     private LocalDate startDate;
 
     @NotNull(message = "End date is required")

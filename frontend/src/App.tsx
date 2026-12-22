@@ -1,8 +1,13 @@
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import ChangePassword from './pages/ChangePassword'
 import Home from './pages/Home'
 import Login from './pages/Login'
+import Fixtures from './pages/manage/Fixtures'
+import ManageLayout from './pages/manage/ManageLayout'
+import Matches from './pages/manage/Matches'
+import Teams from './pages/manage/Teams'
+import Tournaments from './pages/manage/Tournaments'
 import Register from './pages/Register'
 
 export default function App() {
@@ -14,6 +19,13 @@ export default function App() {
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />
           <Route path="change-password" element={<ChangePassword />} />
+          <Route path="manage" element={<ManageLayout />}>
+            <Route index element={<Navigate to="tournaments" replace />} />
+            <Route path="tournaments" element={<Tournaments />} />
+            <Route path="teams" element={<Teams />} />
+            <Route path="matches" element={<Matches />} />
+            <Route path="fixtures" element={<Fixtures />} />
+          </Route>
           <Route path="*" element={<p>Page not found. <Link to="/" className="underline">Go home</Link></p>} />
         </Route>
       </Routes>

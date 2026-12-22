@@ -218,6 +218,29 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/matches?status=NOPE")).andExpect(status().isBadRequest());
     }
 
+    @Autowired
+    private com.cricket.tournament.repository.TournamentRepository tournaments;
+
+    @Test
+    void runningTournamentCanBeEditedButNotMovedIntoThePast() throws Exception {
+        long id = createTournament("T20");
+        var saved = tournaments.findById(id).orElseThrow();
+        LocalDate started = LocalDate.now().minusDays(3);
+        saved.setStartDate(started);
+        tournaments.save(saved);
+
+        String body = """
+                {"name":"Renamed %d","location":"Pune","format":"T20",
+                 "startDate":"%s","endDate":"%s"}""";
+        LocalDate end = LocalDate.now().plusDays(20);
+        send(put("/api/tournaments/" + id), body.formatted(id, started, end))
+                .andExpect(status().isOk());
+        send(put("/api/tournaments/" + id), body.formatted(id, started.minusDays(1), end))
+                .andExpect(status().isBadRequest());
+        send(post("/api/tournaments"), body.formatted(id + 1000, started, end))
+                .andExpect(status().isBadRequest());
+    }
+
     // ---------- tournaments ----------
 
     @Test

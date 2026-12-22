@@ -15,7 +15,7 @@ export function Button({ className = '', ...props }: ComponentProps<'button'>) {
 
 export function Field({ label, error, ...props }: ComponentProps<'input'> & { label: string; error?: string }) {
   return (
-    <label className="mb-3 block">
+    <label className="mb-3 block min-w-0">
       <span className="mb-1 block text-xs font-semibold text-slate-600">{label}</span>
       <input
         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
@@ -44,3 +44,31 @@ export function FormCard({ title, children }: { title: string; children: ReactNo
     </Card>
   )
 }
+
+export function Select({ label, error, children, ...props }: ComponentProps<'select'> & { label: string; error?: string }) {
+  return (
+    <label className="mb-3 block min-w-0">
+      <span className="mb-1 block text-xs font-semibold text-slate-600">{label}</span>
+      <select
+        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
+        aria-invalid={!!error}
+        {...props}
+      >
+        {children}
+      </select>
+      {error && <span className="mt-1 block text-xs text-red-600">{error}</span>}
+    </label>
+  )
+}
+
+export function Check({ label, ...props }: ComponentProps<'input'> & { label: string }) {
+  return (
+    <label className="mb-2 flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2">
+      <input type="checkbox" className="size-4 accent-emerald-700" {...props} />
+      {label}
+    </label>
+  )
+}
+
+export const outline = 'border border-slate-300 !bg-white !text-slate-900 hover:!bg-slate-50'
+export const small = '!px-3 !py-1 text-xs'

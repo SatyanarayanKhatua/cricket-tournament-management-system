@@ -13,6 +13,11 @@ export default function Layout() {
           <NavLink to="/" className={({ isActive }) => (isActive ? 'font-semibold' : 'text-emerald-200')}>
             Home
           </NavLink>
+          {session?.role === 'ADMIN' && (
+            <NavLink to="/manage" className={({ isActive }) => (isActive ? 'font-semibold' : 'text-emerald-200')}>
+              Manage
+            </NavLink>
+          )}
           <div className="ml-auto flex items-center gap-4">
             {session ? (
               <>

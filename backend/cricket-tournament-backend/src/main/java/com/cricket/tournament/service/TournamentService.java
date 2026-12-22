@@ -36,6 +36,7 @@ public class TournamentService {
 
     @Transactional
     public TournamentResponse createTournament(TournamentRequest request) {
+        requireNotPast(request.getStartDate());
         Tournament tournament = new Tournament();
         apply(tournament, request);
         return respond(tournamentRepository.save(tournament));
@@ -102,6 +103,10 @@ public class TournamentService {
     public TournamentResponse updateTournament(
             Long id, TournamentRequest request) {
         Tournament tournament = find(id);
+        // A running tournament keeps its past start date; only a new date is checked.
+        if (!request.getStartDate().equals(tournament.getStartDate())) {
+            requireNotPast(request.getStartDate());
+        }
         apply(tournament, request);
         return respond(tournamentRepository.save(tournament));
     }
@@ -118,6 +123,13 @@ public class TournamentService {
         }
 
         tournamentRepository.delete(tournament);
+    }
+
+    private void requireNotPast(java.time.LocalDate startDate) {
+        if (startDate.isBefore(java.time.LocalDate.now())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Start date cannot be in the past");
+        }
     }
 
     private Tournament find(Long id) {
