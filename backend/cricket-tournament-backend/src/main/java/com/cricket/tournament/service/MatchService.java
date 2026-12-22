@@ -221,6 +221,20 @@ public class MatchService {
                 .toList();
     }
 
+    // Retrieve matches across all tournaments, optionally filtered by status
+    @Transactional(readOnly = true)
+    public List<MatchResponse> getMatches(MatchStatus status) {
+
+        List<Match> matches = status == null
+                ? matchRepository.findAll(
+                        org.springframework.data.domain.Sort.by("matchDateTime", "id"))
+                : matchRepository.findByStatusOrderByMatchDateTimeAscIdAsc(status);
+
+        return matches.stream()
+                .map(this::convertToResponse)
+                .toList();
+    }
+
     // Retrieve one match by ID
     @Transactional(readOnly = true)
     public MatchResponse getMatchById(Long matchId) {

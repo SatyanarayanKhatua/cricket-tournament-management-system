@@ -36,6 +36,7 @@ Five failed logins lock a user+IP for 15 minutes.
 
 - Tournaments, teams, players, matches: full CRUD (matches editable until they start); optional `?page=&size=` on
   lists with an `X-Total-Count` header.
+- All matches: `GET /api/matches?status=LIVE` (`SCHEDULED`, `LIVE`, `COMPLETED` or `CANCELLED`; omit for all).
 - Fixtures: `POST /api/tournaments/{id}/fixtures/round-robin`, `POST /api/tournaments/{id}/playoffs`.
 - Match set-up: `/toss`, `/playing-xi`, `/substitutions`, `/rules`, `/player-of-the-match`.
 - Scoring: `POST /api/matches/{id}/innings`, `POST /api/innings/{id}/deliveries`,

@@ -44,6 +44,17 @@ public class MatchController {
                 matchService.getMatchesByTournament(tournamentId), page, size);
     }
 
+    // Matches across all tournaments, e.g. ?status=LIVE for the home page
+    @GetMapping("/matches")
+    public org.springframework.http.ResponseEntity<List<MatchResponse>> getMatches(
+            @RequestParam(required = false) com.cricket.tournament.enums.MatchStatus status,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+
+        return com.cricket.tournament.util.PageUtil.respond(
+                matchService.getMatches(status), page, size);
+    }
+
     // Edit a match that has not started
     @PutMapping("/matches/{matchId}")
     public MatchResponse updateMatch(
