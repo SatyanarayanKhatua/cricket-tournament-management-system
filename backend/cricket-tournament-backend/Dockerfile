@@ -13,4 +13,5 @@ WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 USER appuser
 EXPOSE 8081
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+# Free hosts give about 512 MB; cap the heap relative to the container limit.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-XX:+UseSerialGC", "-jar", "/app/app.jar"]

@@ -8,7 +8,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -29,14 +33,24 @@ public class LiveUpdateService {
     private final MatchService matchService;
     private final InningsService inningsService;
 
-    public LiveUpdateService(MatchService matchService, InningsService inningsService) {
+    private final int maxConnections;
+
+    public LiveUpdateService(MatchService matchService, InningsService inningsService,
+            @Value("${app.live.max-connections:500}") int maxConnections) {
         this.matchService = matchService;
         this.inningsService = inningsService;
+        this.maxConnections = maxConnections;
     }
 
     public SseEmitter subscribe(Long matchId) {
 
         Object snapshot = payload(matchId);          // 404 if the match is unknown
+
+        int open = emitters.values().stream().mapToInt(List::size).sum();
+        if (open >= maxConnections) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Too many live viewers right now. Please retry shortly.");
+        }
 
         SseEmitter emitter = new SseEmitter(TIMEOUT_MS);
         List<SseEmitter> list = emitters.computeIfAbsent(matchId, k -> new CopyOnWriteArrayList<>());
@@ -67,6 +81,26 @@ public class LiveUpdateService {
         for (SseEmitter emitter : list) {
             send(emitter, list, "update", payload);
         }
+    }
+
+    /**
+     * Sends an SSE comment to every open stream. Free hosts and proxies close connections
+     * that stay silent for about a minute, and a match can go quiet between balls.
+     */
+    @Scheduled(fixedDelayString = "${app.live.heartbeat-ms:20000}")
+    public void heartbeat() {
+        emitters.forEach((matchId, list) -> {
+            for (SseEmitter emitter : list) {
+                try {
+                    emitter.send(SseEmitter.event().comment("ping"));
+                } catch (IOException | IllegalStateException e) {
+                    list.remove(emitter);
+                }
+            }
+            if (list.isEmpty()) {
+                emitters.remove(matchId, list);
+            }
+        });
     }
 
     private Object payload(Long matchId) {
