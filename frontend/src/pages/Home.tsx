@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Innings, Match, Tournament } from '../api/types'
+import { useSession } from '../auth/useAuth'
 import { Alert, Card } from '../components/ui'
 
 const REFRESH_MS = 10_000
 
 function LiveCard({ match }: { match: Match }) {
+  const session = useSession()
   const { data: innings = [] } = useQuery({
     queryKey: ['innings', match.id],
     queryFn: () => api<Innings[]>(`/api/matches/${match.id}/innings`),
@@ -37,6 +40,7 @@ function LiveCard({ match }: { match: Match }) {
           Need {current.runsLeft} from {current.ballsRemaining} balls
         </p>
       )}
+      {session && <Link to={`/score/${match.id}`} className="mt-2 inline-block font-semibold text-emerald-700 underline">Score this match →</Link>}
     </Card>
   )
 }

@@ -20,7 +20,10 @@ public class PlayerResponse {
             String battingStyle,
             String bowlingStyle,
             Long teamId,
-            String teamName) {
+            String teamName,
+            boolean canBowl) {
+
+        this.canBowl = canBowl;
 
         this.id = id;
         this.name = name;
@@ -29,6 +32,13 @@ public class PlayerResponse {
         this.bowlingStyle = bowlingStyle;
         this.teamId = teamId;
         this.teamName = teamName;
+    }
+
+    private boolean canBowl;
+
+    /** True for bowlers and all rounders as well as anyone marked to bowl. */
+    public boolean isCanBowl() {
+        return canBowl;
     }
 
     public Long getId() {

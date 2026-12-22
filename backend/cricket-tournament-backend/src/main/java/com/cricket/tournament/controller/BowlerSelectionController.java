@@ -42,4 +42,22 @@ public class BowlerSelectionController {
         return Map.of(
                 "message", "Next bowler selected successfully");
     }
+
+    // Finish an over with a different bowler (injury, suspension).
+    @GetMapping("/replacement-bowlers")
+    public List<EligibleBowlerResponse> getReplacementBowlers(
+            @PathVariable Long inningsId) {
+
+        return bowlerSelectionService.getReplacementBowlers(inningsId);
+    }
+
+    @PostMapping("/bowler/replacement")
+    public Map<String, String> replaceBowler(
+            @PathVariable Long inningsId,
+            @Valid @RequestBody SelectBowlerRequest request) {
+
+        bowlerSelectionService.replaceBowler(inningsId, request.getBowlerId());
+
+        return Map.of("message", "Bowler replaced successfully");
+    }
 }

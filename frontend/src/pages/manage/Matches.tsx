@@ -6,7 +6,7 @@ import { api } from '../../api/client'
 import type { Match, Team, Tournament } from '../../api/types'
 import { Alert, Button, Card, Check, Field, Select, outline } from '../../components/ui'
 import { matchBody, matchSchema, oversError } from './schemas'
-import { useSave, useTeams } from './hooks'
+import { useSave, useTeams } from '../../api/hooks'
 import { Panel, RowActions, Table, TournamentPicker } from './shared'
 
 interface FormProps { tournament: Tournament; teams: Team[]; editing: Match | null; onDone: () => void }

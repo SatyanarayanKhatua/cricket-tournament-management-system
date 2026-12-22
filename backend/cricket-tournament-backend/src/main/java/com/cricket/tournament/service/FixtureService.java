@@ -170,6 +170,12 @@ public class FixtureService {
 
         List<MatchResponse> created = new ArrayList<>();
 
+        boolean manual = request.getPairings() != null && !request.getPairings().isEmpty();
+        if (manual && !semis.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The final is between the semi-final winners; teams cannot be chosen");
+        }
+
         if (semis.isEmpty()) {
             // League must be over before the knockout rounds are drawn.
             if (league.isEmpty() || !league.stream().allMatch(m ->
@@ -179,6 +185,10 @@ public class FixtureService {
             }
 
             List<StandingResponse> table = teamService.getStandings(tournamentId);
+
+            if (manual) {
+                return chosenPlayoffs(tournamentId, tournament, table, request, overs);
+            }
 
             if (table.size() >= 4) {
                 created.add(playoff(tournamentId, tournament, table.get(0), table.get(3),
@@ -211,6 +221,44 @@ public class FixtureService {
         Team b = semis.get(1).getWinner();
         created.add(createMatch(tournamentId, tournament, a, b,
                 "Final", request.getVenue(), request.getMatchDateTime(), overs, MatchStage.FINAL));
+        return created;
+    }
+
+    /** Pairs picked by the admin: two semi-finals, or the final if only 2 or 3 teams. */
+    private List<MatchResponse> chosenPlayoffs(Long tournamentId, Tournament tournament,
+            List<StandingResponse> table, PlayoffRequest request, Integer overs) {
+
+        int expected = table.size() >= 4 ? 2 : 1;
+        if (table.size() < 2 || request.getPairings().size() != expected) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    expected == 2 ? "Choose the teams for both semi-finals"
+                            : "Choose the two teams for the final");
+        }
+
+        java.util.Map<Long, StandingResponse> byTeam = table.stream().collect(
+                java.util.stream.Collectors.toMap(StandingResponse::getTeamId, row -> row));
+        java.util.Set<Long> used = new java.util.HashSet<>();
+        for (PlayoffRequest.Pairing pair : request.getPairings()) {
+            for (Long id : new Long[] {pair.getTeam1Id(), pair.getTeam2Id()}) {
+                if (!byTeam.containsKey(id)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Every playoff team must belong to this tournament");
+                }
+                if (!used.add(id)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "A team can only be chosen once");
+                }
+            }
+        }
+
+        List<MatchResponse> created = new ArrayList<>();
+        for (int k = 0; k < expected; k++) {
+            PlayoffRequest.Pairing pair = request.getPairings().get(k);
+            created.add(playoff(tournamentId, tournament,
+                    byTeam.get(pair.getTeam1Id()), byTeam.get(pair.getTeam2Id()),
+                    expected == 2 ? "Semi-final " + (k + 1) : "Final", request, overs,
+                    expected == 2 ? MatchStage.SEMI_FINAL : MatchStage.FINAL, k * 4));
+        }
         return created;
     }
 

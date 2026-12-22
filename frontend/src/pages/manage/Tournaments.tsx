@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import type { Tournament } from '../../api/types'
 import { Alert, Button, Card, Check, Field, Select } from '../../components/ui'
 import { tournamentSchema } from './schemas'
-import { useSave, useTournaments } from './hooks'
+import { useSave, useTournaments } from '../../api/hooks'
 import { Panel, RowActions, Table } from './shared'
 
 function TournamentForm({ editing, onDone }: { editing: Tournament | null; onDone: () => void }) {

@@ -9,6 +9,8 @@ import Matches from './pages/manage/Matches'
 import Teams from './pages/manage/Teams'
 import Tournaments from './pages/manage/Tournaments'
 import Register from './pages/Register'
+import MatchScoring from './pages/score/MatchScoring'
+import ScoreList from './pages/score/ScoreList'
 
 export default function App() {
   return (
@@ -26,6 +28,8 @@ export default function App() {
             <Route path="matches" element={<Matches />} />
             <Route path="fixtures" element={<Fixtures />} />
           </Route>
+          <Route path="score" element={<ScoreList />} />
+          <Route path="score/:matchId" element={<MatchScoring />} />
           <Route path="*" element={<p>Page not found. <Link to="/" className="underline">Go home</Link></p>} />
         </Route>
       </Routes>

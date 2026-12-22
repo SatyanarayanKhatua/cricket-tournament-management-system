@@ -6,9 +6,10 @@ import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { api } from '../../api/client'
 import type { Match, Standing, Tournament } from '../../api/types'
-import { Alert, Button, Check, Field } from '../../components/ui'
+import { Alert, Button, Check, Field, Select } from '../../components/ui'
+import { hasRepeatedTeam, suggestedPairs, type Pair } from './playoffs'
 import { optionalCount, text, toNumber } from './schemas'
-import { useSave } from './hooks'
+import { useSave } from '../../api/hooks'
 import { Panel, Table, TournamentPicker } from './shared'
 
 const count = (min: number, max: number) =>
@@ -72,6 +73,22 @@ function Playoffs({ tournament }: { tournament: Tournament }) {
     queryFn: () => api<Standing[]>(`/api/tournaments/${tournament.id}/standings`),
   })
   const [created, setCreated] = useState('')
+  const matches = useQuery({
+    queryKey: ['matches', tournament.id],
+    queryFn: () => api<Match[]>(`/api/tournaments/${tournament.id}/matches`),
+  })
+  const [manual, setManual] = useState(false)
+  const [chosen, setChosen] = useState<Pair[]>()
+  const table = standings.data ?? []
+  const suggested = suggestedPairs(table)
+  const pairs = chosen ?? suggested
+  // Once the semi-finals exist the final is simply between their winners.
+  const semisDrawn = !!matches.data?.some((m) => m.stage !== 'LEAGUE')
+  const repeated = manual && !semisDrawn && hasRepeatedTeam(pairs)
+  const teamName = (id: number) => table.find((s) => s.teamId === id)?.teamName
+  const title = (i: number) => (suggested.length === 2 ? `Semi-final ${i + 1}` : 'Final')
+  const choose = (index: number, key: keyof Pair, id: number) =>
+    setChosen(pairs.map((p, i) => (i === index ? { ...p, [key]: id } : p)))
   const save = useSave<Match[]>((matches) => setCreated(matches.map((m) => m.matchName).join(', ')))
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(playoffSchema),
@@ -79,7 +96,11 @@ function Playoffs({ tournament }: { tournament: Tournament }) {
   })
   const submit = handleSubmit((v) => {
     setCreated('')
-    save.mutate({ path: `/api/tournaments/${tournament.id}/playoffs`, body: { ...v, scheduledOvers: toNumber(v.scheduledOvers) } })
+    if (repeated) return
+    save.mutate({
+      path: `/api/tournaments/${tournament.id}/playoffs`,
+      body: { ...v, scheduledOvers: toNumber(v.scheduledOvers), pairings: manual && !semisDrawn ? pairs : undefined },
+    })
   })
 
   return (
@@ -97,12 +118,40 @@ function Playoffs({ tournament }: { tournament: Tournament }) {
             {standings.data?.map((s) => <tr key={s.teamId}><td>{s.position}</td><td>{s.teamName}</td><td>{s.points}</td></tr>)}
           </Table>
           <form onSubmit={submit} noValidate className="mt-3">
+            {!semisDrawn && suggested.length > 0 && (
+              <fieldset className="mb-3">
+                <legend className="mb-1 text-xs font-semibold text-slate-600">Who plays whom</legend>
+                <div className="mb-2 flex flex-wrap gap-4">
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="mode" checked={!manual} onChange={() => setManual(false)} />
+                    System recommendation
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="mode" checked={manual} onChange={() => setManual(true)} />
+                    Choose myself
+                  </label>
+                </div>
+                {!manual && suggested.map((p, i) => (
+                  <p key={i}><b>{title(i)}:</b> {teamName(p.team1Id)} v {teamName(p.team2Id)}</p>
+                ))}
+                {manual && pairs.map((p, i) => (
+                  <div key={i} className="grid grid-cols-2 gap-x-3">
+                    {(['team1Id', 'team2Id'] as const).map((key, side) => (
+                      <Select key={key} label={`${title(i)}: team ${side + 1}`} value={p[key]} onChange={(e) => choose(i, key, Number(e.target.value))}>
+                        {table.map((s) => <option key={s.teamId} value={s.teamId}>{s.position}. {s.teamName}</option>)}
+                      </Select>
+                    ))}
+                  </div>
+                ))}
+                {repeated && <Alert>A team can only be chosen once.</Alert>}
+              </fieldset>
+            )}
             {save.error && <Alert>{save.error.message}</Alert>}
             {created && <Alert tone="success">Created: {created}</Alert>}
             <Field label="Date and time" type="datetime-local" error={errors.matchDateTime?.message} {...register('matchDateTime')} />
             <Field label="Venue" error={errors.venue?.message} {...register('venue')} />
             {tournament.format !== 'TEST' && <Field label="Overs (blank for the format default)" type="number" error={errors.scheduledOvers?.message} {...register('scheduledOvers')} />}
-            <Button className="w-full" disabled={save.isPending}>Create playoff matches</Button>
+            <Button className="w-full" disabled={save.isPending || repeated}>{semisDrawn ? 'Create the final' : 'Create playoff matches'}</Button>
           </form>
         </>
       )}

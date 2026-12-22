@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Tournament } from '../../api/types'
 import { Alert, Button, Card, Select, outline, small } from '../../components/ui'
-import { useTournaments } from './hooks'
+import { useTournaments } from '../../api/hooks'
 
 /** The tournament being managed is kept in the URL so it survives reloads and tab changes. */
 export function TournamentPicker({ children }: { children: (tournament: Tournament) => ReactNode }) {

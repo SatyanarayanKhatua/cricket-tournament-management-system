@@ -547,6 +547,11 @@ public class InningsService {
             response.setNonStrikerName(innings.getNonStriker().getName());
         }
 
+        var bowler = innings.getCurrentBowler();
+        response.setBowlerState(bowler == null ? null : bowler.getId(),
+                bowler == null ? null : bowler.getName(),
+                innings.isBowlerSelectionRequired());
+
         response.setTotalRuns(innings.getTotalRuns());
         response.setWickets(innings.getWickets());
         response.setLegalBalls(innings.getLegalBalls());

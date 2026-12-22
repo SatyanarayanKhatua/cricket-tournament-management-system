@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '../../api/client'
-import type { Team, Tournament } from '../../api/types'
+import { api } from './client'
+import type { Team, Tournament } from './types'
 
 export const useTournaments = () =>
   useQuery({ queryKey: ['tournaments'], queryFn: () => api<Tournament[]>('/api/tournaments') })
@@ -18,6 +18,8 @@ export function useSave<T = unknown>(onDone?: (data: T) => void) {
   return useMutation({
     mutationFn: ({ path, method = 'POST', body }: { path: string; method?: string; body?: unknown }) =>
       api<T>(path, { method, body }),
+    // A failed write may still have reached the server, so reload in that case too.
+    onError: () => queryClient.invalidateQueries(),
     onSuccess: async (data) => {
       await queryClient.invalidateQueries()
       onDone?.(data)
