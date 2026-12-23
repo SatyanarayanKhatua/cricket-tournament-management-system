@@ -94,10 +94,4 @@ Notes:
 
 ## Screenshots
 
-Add screenshots to `screenshots/` and link them here: home (live now), scoring console, scorecard, admin screens.
 
-## Production notes
-
-- Never commit `.env`. An old database password exists in the git history of commit `92e291b`; rotate it.
-- Revised targets are set by the umpire (`PATCH /api/matches/{id}/revised-target`). Official DLS tables are proprietary and not implemented.
-- Powerplay is informational only.
