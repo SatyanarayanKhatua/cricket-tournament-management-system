@@ -40,6 +40,7 @@ function LiveCard({ match }: { match: Match }) {
           Need {current.runsLeft} from {current.ballsRemaining} balls
         </p>
       )}
+      <Link to={`/matches/${match.id}`} className="mt-2 mr-4 inline-block font-semibold text-emerald-700 underline">Full scorecard →</Link>
       {session && <Link to={`/score/${match.id}`} className="mt-2 inline-block font-semibold text-emerald-700 underline">Score this match →</Link>}
     </Card>
   )

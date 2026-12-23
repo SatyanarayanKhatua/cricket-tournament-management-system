@@ -8,6 +8,7 @@ import ManageLayout from './pages/manage/ManageLayout'
 import Matches from './pages/manage/Matches'
 import Teams from './pages/manage/Teams'
 import Tournaments from './pages/manage/Tournaments'
+import MatchPage from './pages/MatchPage'
 import Register from './pages/Register'
 import MatchScoring from './pages/score/MatchScoring'
 import ScoreList from './pages/score/ScoreList'
@@ -18,6 +19,7 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
+          <Route path="matches/:matchId" element={<MatchPage />} />
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />
           <Route path="change-password" element={<ChangePassword />} />

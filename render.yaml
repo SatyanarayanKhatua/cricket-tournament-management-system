@@ -1,0 +1,25 @@
+# Render blueprint for the backend (free web service). The database lives on Neon or Supabase.
+# Secrets (sync: false) are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: cricket-backend
+    runtime: docker
+    plan: free
+    rootDir: backend/cricket-tournament-backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DB_URL          # jdbc:postgresql://<host>/<db>?sslmode=require
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET      # at least 32 random characters
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CORS_ORIGINS    # the frontend URL, e.g. https://your-app.vercel.app
+        sync: false
