@@ -100,6 +100,15 @@ export interface Innings {
 
 export interface Delivery {
   id: number
+  deliveryNumber: number
+  strikerId: number | null
+  bowlerId: number | null
+  dismissedPlayerId: number | null
+  strikerName: string | null
+  bowlerName: string | null
+  dismissedPlayerName: string | null
+  fielderName: string | null
+  commentary: string | null
   batRuns: number
   wideRuns: number
   noBallRuns: number

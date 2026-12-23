@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Innings, Match } from '../api/types'
 import { useLiveMatch } from '../api/useLiveMatch'
 import { Alert, Card } from '../components/ui'
+import CommentaryTab from './live/CommentaryTab'
+import LiveTab from './live/LiveTab'
 import { useInningsDetail } from './score/useMatchData'
 
 interface FallOfWicket {
@@ -25,6 +27,12 @@ interface Partnership {
   balls: number
   endedBy: string | null
 }
+
+const TABS = [
+  { key: 'live', label: 'Live' },
+  { key: 'scorecard', label: 'Scorecard' },
+  { key: 'commentary', label: 'Commentary' },
+]
 
 const th = 'p-2 text-xs uppercase text-slate-500'
 const num = 'p-2 text-right tabular-nums'
@@ -126,6 +134,11 @@ export default function MatchPage() {
   // Only a live match streams; finished matches are loaded once.
   const connected = useLiveMatch(matchId, match.data?.status === 'LIVE')
 
+  // The tab lives in the URL so a link such as ?tab=commentary can be shared.
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('tab')
+  const tab = TABS.find((t) => t.key === requested)?.key ?? 'live'
+
   if (!Number.isFinite(matchId)) return <Alert>Invalid match.</Alert>
   if (match.error) return <Alert>{match.error.message}</Alert>
   if (!match.data) return <p className="text-slate-500">Loading…</p>
@@ -149,10 +162,28 @@ export default function MatchPage() {
       {m.resultSummary && <p className="mt-2 text-lg font-semibold text-emerald-700">{m.resultSummary}</p>}
       {tossWinner && <p className="text-slate-600">{tossWinner} won the toss and chose to {m.tossDecision?.toLowerCase()}.</p>}
 
+      <div className="mt-4 flex gap-1 border-b border-slate-200">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setParams(t.key === 'live' ? {} : { tab: t.key }, { replace: true })}
+            className={`-mb-px border-b-2 px-4 py-2 font-semibold ${tab === t.key ? 'border-emerald-700 text-emerald-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       <div className="mt-4">
         {innings.error && <Alert>{innings.error.message}</Alert>}
-        {innings.data?.length === 0 && <p className="text-slate-500">The match has not started yet.</p>}
-        {innings.data?.filter((i) => i.status !== 'NOT_STARTED').map((i) => <InningsCard key={i.id} innings={i} />)}
+        {innings.data && tab === 'live' && <LiveTab match={m} innings={innings.data} />}
+        {innings.data && tab === 'commentary' && <CommentaryTab innings={innings.data} />}
+        {innings.data && tab === 'scorecard' && (
+          <>
+            {innings.data.every((i) => i.status === 'NOT_STARTED') && <p className="text-slate-500">The match has not started yet.</p>}
+            {innings.data.filter((i) => i.status !== 'NOT_STARTED').map((i) => <InningsCard key={i.id} innings={i} />)}
+          </>
+        )}
       </div>
       <Link to="/" className="text-emerald-700 underline">← Back to home</Link>
     </>

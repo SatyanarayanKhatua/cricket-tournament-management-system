@@ -4,6 +4,7 @@ import { ApiError, api } from '../../api/client'
 import { useSave } from '../../api/hooks'
 import type { Innings, Match, PlayingXi } from '../../api/types'
 import { Alert, Button, Card, outline } from '../../components/ui'
+import { autoCorrect } from './spelling'
 import { ballLabel, lastOver, noExtras, runFields, toggleExtra, wicketBody, type Extras } from './delivery'
 import { BowlerDialog, MoreActions, WicketDialog } from './dialogs'
 import { overs, useInningsDetail, type Side } from './useMatchData'
@@ -28,7 +29,7 @@ export default function Console({ match, innings, sides, xi }: {
       method: 'POST',
       body: {
         strikerId: innings.strikerId, nonStrikerId: innings.nonStrikerId, bowlerId: innings.currentBowlerId,
-        commentary: commentary.trim() || undefined, ...body,
+        commentary: autoCorrect(commentary) || undefined, ...body,
       },
     }),
     onSuccess: () => {
@@ -139,7 +140,9 @@ export default function Console({ match, innings, sides, xi }: {
           <label className="mt-3 block">
             <span className="mb-1 block text-xs font-semibold text-slate-600">Commentary (optional)</span>
             <input className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm" maxLength={255}
-              value={commentary} onChange={(e) => setCommentary(e.target.value)} placeholder="Add a note for this ball" />
+              spellCheck autoCorrect="on" autoCapitalize="sentences"
+              value={commentary} onChange={(e) => setCommentary(e.target.value)}
+              onBlur={() => setCommentary((c) => autoCorrect(c))} placeholder="Add a note for this ball" />
           </label>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Button type="button" className={outline} disabled={busy || !deliveries.data?.length}
