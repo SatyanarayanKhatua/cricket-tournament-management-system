@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
+import { useComments } from '../../api/useComments'
 import type { Innings, Match } from '../../api/types'
 import { Alert, Card } from '../../components/ui'
 import { useInningsDetail } from '../score/useMatchData'
@@ -47,7 +48,11 @@ function LiveBody({ match, innings }: { match: Match; innings: Innings }) {
     queryFn: () => api<Partnership[]>(`/api/innings/${innings.id}/partnerships`),
   })
 
+  const comments = useComments(match.id)
   const feed = buildFeed(deliveries.data ?? [])
+  // The newest scorer update, shown while no ball has been bowled since it was posted.
+  const lastBall = feed.length ? feed[feed.length - 1].deliveryNumber : 0
+  const update = [...(comments.data ?? [])].reverse().find((c) => c.inningsId === innings.id && c.afterDeliveryNumber >= lastBall)
   const over = thisOver(feed)
   const recent = overSummaries(feed).slice(-5)
   const inProgress = innings.status === 'IN_PROGRESS'
@@ -84,6 +89,11 @@ function LiveBody({ match, innings }: { match: Match; innings: Innings }) {
         </div>
       </div>
 
+      {update && (
+        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span className="mr-2 font-bold">Update</span>{update.text}
+        </p>
+      )}
       {match.status === 'COMPLETED' && match.resultSummary && (
         <p className="mt-2 font-semibold text-emerald-700">{match.resultSummary}</p>
       )}

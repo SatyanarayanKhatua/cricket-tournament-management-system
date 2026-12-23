@@ -177,7 +177,7 @@ export default function MatchPage() {
       <div className="mt-4">
         {innings.error && <Alert>{innings.error.message}</Alert>}
         {innings.data && tab === 'live' && <LiveTab match={m} innings={innings.data} />}
-        {innings.data && tab === 'commentary' && <CommentaryTab innings={innings.data} />}
+        {innings.data && tab === 'commentary' && <CommentaryTab innings={innings.data} matchId={matchId} />}
         {innings.data && tab === 'scorecard' && (
           <>
             {innings.data.every((i) => i.status === 'NOT_STARTED') && <p className="text-slate-500">The match has not started yet.</p>}

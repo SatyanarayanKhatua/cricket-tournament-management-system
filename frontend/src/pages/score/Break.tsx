@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useSave } from '../../api/hooks'
-import type { Innings, Match } from '../../api/types'
-import { Alert, Button, Card, Select, outline } from '../../components/ui'
+import type { Innings, Match, PlayingXi } from '../../api/types'
+import { Alert, Button, Card, Check, Select, outline } from '../../components/ui'
+import CommentBox from './CommentBox'
+import { useCommentaryEnabled } from './useCommentaryEnabled'
 import { Openers } from './Setup'
 import type { Side } from './useMatchData'
 
@@ -12,11 +14,13 @@ function nextBatting(match: Match, last: Innings) {
 }
 
 /** Between innings, and after the match has finished. */
-export default function Break({ match, innings, sides }: { match: Match; innings: Innings[]; sides: readonly [Side, Side] }) {
+export default function Break({ match, innings, sides, xi }: { match: Match; innings: Innings[]; sides: readonly [Side, Side]; xi: PlayingXi }) {
   const last = innings[innings.length - 1]
   const test = match.format === 'TEST'
   const finished = match.status === 'COMPLETED' || match.status === 'CANCELLED'
   const [player, setPlayer] = useState(String(match.playerOfTheMatchId ?? ''))
+  const [note, setNote] = useState('')
+  const [commentaryOn, setCommentaryOn] = useCommentaryEnabled()
   const save = useSave()
   const base = `/api/matches/${match.id}`
 
@@ -53,6 +57,13 @@ export default function Break({ match, innings, sides }: { match: Match; innings
         </div>
       </Card>
 
+      {match.status === 'LIVE' && (
+        <Card className="mb-3">
+          <Check label="Commentary" checked={commentaryOn} onChange={(e) => setCommentaryOn(e.target.checked)} />
+          {commentaryOn && <CommentBox matchId={match.id} value={note} onChange={setNote} attachNote={false} />}
+        </Card>
+      )}
+
       {match.status === 'COMPLETED' && (
         <Card>
           <Select label="Player of the match" value={player} onChange={(e) => setPlayer(e.target.value)}>
@@ -68,7 +79,7 @@ export default function Break({ match, innings, sides }: { match: Match; innings
       )}
 
       {!finished && last && (
-        <Openers key={last.id} match={match} sides={sides} inningsNumber={last.inningsNumber + 1} batting={nextBatting(match, last)} />
+        <Openers key={last.id} match={match} sides={sides} xi={xi} inningsNumber={last.inningsNumber + 1} batting={nextBatting(match, last)} />
       )}
     </div>
   )

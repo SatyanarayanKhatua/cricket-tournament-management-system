@@ -102,6 +102,7 @@ export interface Delivery {
   id: number
   deliveryNumber: number
   strikerId: number | null
+  nonStrikerId: number | null
   bowlerId: number | null
   dismissedPlayerId: number | null
   strikerName: string | null
@@ -153,4 +154,13 @@ export interface PlayingXi {
   defined: boolean
   team1: XiEntry[]
   team2: XiEntry[]
+}
+
+/** A note the scorer posted on its own, placed after ball number `afterDeliveryNumber` of an innings. */
+export interface MatchComment {
+  id: number
+  inningsId: number | null
+  afterDeliveryNumber: number
+  text: string
+  createdAt: string
 }

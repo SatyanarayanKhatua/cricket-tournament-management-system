@@ -1,4 +1,4 @@
-import type { Delivery, Innings } from '../../api/types'
+import type { Delivery, Innings, MatchComment } from '../../api/types'
 
 /** The innings being played now, or the last one when the match is over. */
 export const currentInnings = (innings: Innings[]) =>
@@ -7,6 +7,7 @@ export const currentInnings = (innings: Innings[]) =>
 /** One ball as shown to viewers: its over.ball label, a short chip symbol and commentary text. */
 export interface FeedBall {
   id: number
+  deliveryNumber: number
   /** Zero-based over the ball belongs to. A wide after the sixth legal ball belongs to the next over. */
   over: number
   /** Cricket-style label such as 12.3 (twelve overs done, third ball of the next). */
@@ -151,6 +152,7 @@ export function buildFeed(deliveries: Delivery[]): FeedBall[] {
 
     return {
       id: d.id,
+      deliveryNumber: d.deliveryNumber,
       over,
       label,
       symbol: d.wicket ? 'W' : base.symbol,
@@ -184,3 +186,30 @@ export function overSummaries(feed: FeedBall[]) {
 }
 
 export const runRate = (runs: number, legalBalls: number) => (legalBalls > 0 ? (runs * 6) / legalBalls : 0)
+
+export type FeedItem = { kind: 'ball'; ball: FeedBall } | { kind: 'comment'; comment: MatchComment }
+
+/**
+ * Puts the scorer's own comments into the ball-by-ball feed, each right after the ball it followed,
+ * grouped by over (oldest first). A comment whose ball no longer exists (after an undo) goes to the end.
+ */
+export function mergeComments(feed: FeedBall[], comments: MatchComment[]): { over: number; items: FeedItem[] }[] {
+  const byBall = new Map<number, MatchComment[]>()
+  const last = feed.length ? feed[feed.length - 1].deliveryNumber : 0
+  const known = new Set(feed.map((b) => b.deliveryNumber))
+  for (const c of comments) {
+    const after = c.afterDeliveryNumber === 0 || known.has(c.afterDeliveryNumber) ? c.afterDeliveryNumber : last
+    byBall.set(after, [...(byBall.get(after) ?? []), c])
+  }
+
+  const groups = new Map<number, FeedItem[]>()
+  const push = (over: number, item: FeedItem) => groups.set(over, [...(groups.get(over) ?? []), item])
+  const firstOver = feed.length ? feed[0].over : 0
+
+  for (const c of byBall.get(0) ?? []) push(firstOver, { kind: 'comment', comment: c })
+  for (const b of feed) {
+    push(b.over, { kind: 'ball', ball: b })
+    for (const c of byBall.get(b.deliveryNumber) ?? []) push(b.over, { kind: 'comment', comment: c })
+  }
+  return [...groups.entries()].sort((x, y) => x[0] - y[0]).map(([over, items]) => ({ over, items }))
+}

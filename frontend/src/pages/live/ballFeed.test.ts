@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { Delivery } from '../../api/types'
-import { buildFeed, overSummaries, runRate, thisOver } from './ballFeed'
+import type { Delivery, MatchComment } from '../../api/types'
+import { buildFeed, mergeComments, overSummaries, runRate, thisOver } from './ballFeed'
 
 let n = 0
 const ball = (o: Partial<Delivery> = {}): Delivery => ({
   id: ++n,
   strikerId: 1,
+  nonStrikerId: 2,
   bowlerId: 9,
   dismissedPlayerId: null,
   deliveryNumber: n,
@@ -153,5 +154,43 @@ describe('thisOver and summaries', () => {
   it('computes run rate and guards against zero balls', () => {
     expect(runRate(30, 12)).toBe(15)
     expect(runRate(0, 0)).toBe(0)
+  })
+})
+
+describe('mergeComments', () => {
+  let c = 0
+  const comment = (afterDeliveryNumber: number, text = 'note'): MatchComment =>
+    ({ id: ++c, inningsId: 1, afterDeliveryNumber, text, createdAt: '' })
+  const kinds = (items: { kind: string }[]) => items.map((i) => i.kind)
+
+  it('puts a comment right after the ball it followed', () => {
+    const d = Array.from({ length: 3 }, () => ball())
+    const feed = buildFeed(d)
+    const [group] = mergeComments(feed, [comment(feed[1].deliveryNumber)])
+    expect(kinds(group.items)).toEqual(['ball', 'ball', 'comment', 'ball'])
+  })
+
+  it('shows a comment posted before any ball at the start of the first over', () => {
+    const feed = buildFeed([ball(), ball()])
+    const [group] = mergeComments(feed, [comment(0)])
+    expect(kinds(group.items)).toEqual(['comment', 'ball', 'ball'])
+  })
+
+  it('creates a group for comments when no ball has been bowled yet', () => {
+    expect(mergeComments([], [comment(0)])).toEqual([{ over: 0, items: [expect.objectContaining({ kind: 'comment' })] }])
+  })
+
+  it('groups by over and keeps comments in posting order', () => {
+    const feed = buildFeed(Array.from({ length: 7 }, () => ball()))
+    const groups = mergeComments(feed, [comment(feed[5].deliveryNumber, 'first'), comment(feed[5].deliveryNumber, 'second')])
+    expect(groups.map((g) => g.over)).toEqual([0, 1])
+    const texts = groups[0].items.filter((i) => i.kind === 'comment').map((i) => (i as { comment: MatchComment }).comment.text)
+    expect(texts).toEqual(['first', 'second'])
+  })
+
+  it('moves a comment whose ball was undone to the end', () => {
+    const feed = buildFeed([ball(), ball()])
+    const groups = mergeComments(feed, [comment(999)])
+    expect(kinds(groups[0].items)).toEqual(['ball', 'ball', 'comment'])
   })
 })

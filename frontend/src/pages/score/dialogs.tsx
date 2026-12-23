@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { api } from '../../api/client'
 import { useSave } from '../../api/hooks'
 import type { BowlerFigures, Innings, Match, Player } from '../../api/types'
@@ -14,8 +14,12 @@ import { overs, type Side } from './useMatchData'
 const choice = (on: boolean) =>
   `cursor-pointer rounded-lg border-2 p-2 font-semibold ${on ? 'border-emerald-700 bg-emerald-50 text-emerald-800' : 'border-slate-200'}`
 
-export function WicketDialog({ innings, extras, fielders, nextBatters, pending, error, onClose, onConfirm }: {
+export function WicketDialog({ innings, extras, fielders, substituteFielders = [], nextBatters, pending, error, additional, onClose, onConfirm }: {
   innings: Innings; extras: Extras; fielders: Player[]; nextBatters: Player[]; pending: boolean; error: Error | null
+  /** Squad members outside the playing XI; any of them may field as a substitute. */
+  substituteFielders?: Player[]
+  /** Renders the Additional players button; the callback receives the player that was added. */
+  additional?: (onAdded: (playerId: number) => void) => ReactNode
   onClose: () => void; onConfirm: (wicket: WicketDetails) => void
 }) {
   const allowed = allowedDismissals(extras, innings.freeHit)
@@ -68,7 +72,17 @@ export function WicketDialog({ innings, extras, fielders, nextBatters, pending, 
             <option value={innings.nonStrikerId!}>{innings.nonStrikerName}</option>
           </Select>
         )}
-        {needsFielder(type) && <Select label="Fielder" value={fielder} onChange={(e) => setFielder(e.target.value)}>{list(fielders)}</Select>}
+        {needsFielder(type) && (
+          <Select label="Fielder" value={fielder} onChange={(e) => setFielder(e.target.value)}>
+            <option value="">Choose a player</option>
+            {fielders.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {substituteFielders.length > 0 && (
+              <optgroup label="Other squad players (substitute fielders)">
+                {substituteFielders.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </optgroup>
+            )}
+          </Select>
+        )}
         {runOut && (
           <>
             <Select label="Wicket broken at" value={end} onChange={(e) => setEnd(e.target.value as typeof end)}>
@@ -82,6 +96,7 @@ export function WicketDialog({ innings, extras, fielders, nextBatters, pending, 
         )}
         {nextBatters.length > 0 && <Select label="Next batter" value={next} onChange={(e) => setNext(e.target.value)}>{list(nextBatters)}</Select>}
       </div>
+      {additional && <div className="mb-3">{additional((id) => setNext(String(id)))}</div>}
       <div className="flex justify-between">
         <Button type="button" className={outline} onClick={onClose}>Cancel</Button>
         <Button className="!bg-red-600" disabled={incomplete || pending} onClick={confirm}>Confirm wicket</Button>
@@ -90,8 +105,9 @@ export function WicketDialog({ innings, extras, fielders, nextBatters, pending, 
   )
 }
 
-export function BowlerDialog({ innings, match, figures, onClose }: {
+export function BowlerDialog({ innings, match, figures, additional, onClose }: {
   innings: Innings; match: Match; figures: BowlerFigures[]; onClose: () => void
+  additional?: (onAdded: (playerId: number) => void) => ReactNode
 }) {
   const save = useSave()
   const eligible = useQuery({
@@ -120,6 +136,7 @@ export function BowlerDialog({ innings, match, figures, onClose }: {
           </button>
         )
       })}
+      {additional && <div className="mt-1">{additional(setPicked)}</div>}
       <div className="mt-3 flex justify-end">
         <Button disabled={!picked || save.isPending}
           onClick={() => save.mutate({ path: `/api/innings/${innings.id}/bowler`, method: 'PUT', body: { bowlerId: picked } })}>
