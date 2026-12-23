@@ -21,6 +21,7 @@ import com.cricket.tournament.entity.Player;
 import com.cricket.tournament.entity.Team;
 import com.cricket.tournament.enums.InningsStatus;
 import com.cricket.tournament.enums.MatchStatus;
+import com.cricket.tournament.repository.BallDeliveryRepository;
 import com.cricket.tournament.repository.InningsRepository;
 import com.cricket.tournament.repository.MatchPlayerRepository;
 import com.cricket.tournament.repository.MatchRepository;
@@ -37,17 +38,20 @@ public class MatchSetupService {
     private final MatchPlayerRepository matchPlayerRepository;
     private final InningsRepository inningsRepository;
     private final MatchService matchService;
+    private final BallDeliveryRepository ballDeliveryRepository;
 
     public MatchSetupService(MatchRepository matchRepository,
             PlayerRepository playerRepository,
             MatchPlayerRepository matchPlayerRepository,
             InningsRepository inningsRepository,
-            MatchService matchService) {
+            MatchService matchService,
+            BallDeliveryRepository ballDeliveryRepository) {
         this.matchRepository = matchRepository;
         this.playerRepository = playerRepository;
         this.matchPlayerRepository = matchPlayerRepository;
         this.inningsRepository = inningsRepository;
         this.matchService = matchService;
+        this.ballDeliveryRepository = ballDeliveryRepository;
     }
 
     // ---------- toss ----------
@@ -199,8 +203,14 @@ public class MatchSetupService {
                     "The incoming player must belong to the same team");
         }
 
-        // The outgoing player must not be at the crease or bowling right now.
+        // Someone who has already batted or bowled in this match cannot be replaced.
         Long outId = request.getOutPlayerId();
+        if (ballDeliveryRepository.hasBattedOrBowledInMatch(matchId, outId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The outgoing player has already batted or bowled in this match and cannot be replaced");
+        }
+
+        // The outgoing player must not be at the crease or bowling right now.
         for (Innings innings : inningsRepository.findByMatchIdOrderByInningsNumberAsc(matchId)) {
             if (innings.getStatus() != InningsStatus.IN_PROGRESS) {
                 continue;
