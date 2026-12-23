@@ -32,7 +32,7 @@ public class SecurityConfig {
             "/api/matches/*/toss", "/api/matches/*/playing-xi",
             "/api/matches/*/substitutions", "/api/matches/*/revised-target",
             "/api/matches/*/next-day", "/api/matches/*/end-session",
-            "/api/matches/*/player-of-the-match"
+            "/api/matches/*/player-of-the-match", "/api/matches/*/comments"
     };
 
     @Bean

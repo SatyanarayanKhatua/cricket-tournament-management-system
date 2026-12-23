@@ -3,8 +3,13 @@ import { useState } from 'react'
 import { ApiError, api } from '../../api/client'
 import { useSave } from '../../api/hooks'
 import type { Innings, Match, PlayingXi } from '../../api/types'
-import { Alert, Button, Card, outline } from '../../components/ui'
+import { Alert, Button, Card, Check, outline } from '../../components/ui'
+import { autoCorrect } from './spelling'
 import { ballLabel, lastOver, noExtras, runFields, toggleExtra, wicketBody, type Extras } from './delivery'
+import { AdditionalPlayerButton } from './AdditionalPlayer'
+import CommentBox from './CommentBox'
+import OverCommentDialog from './OverCommentDialog'
+import { useCommentaryEnabled } from './useCommentaryEnabled'
 import { BowlerDialog, MoreActions, WicketDialog } from './dialogs'
 import { overs, useInningsDetail, type Side } from './useMatchData'
 
@@ -20,6 +25,9 @@ export default function Console({ match, innings, sides, xi }: {
   const [commentary, setCommentary] = useState('')
   const [dialog, setDialog] = useState<'wicket' | 'more' | 'bowler'>()
   const [dismissedBowler, setDismissedBowler] = useState(-1)
+  const [commentaryOn, setCommentaryOn] = useCommentaryEnabled()
+  // The over-end commentary popup is offered once per over; this remembers the ball count it was handled at.
+  const [overNoteDone, setOverNoteDone] = useState(-1)
   const queryClient = useQueryClient()
   const undo = useSave(() => setExtras(noExtras))
 
@@ -28,7 +36,7 @@ export default function Console({ match, innings, sides, xi }: {
       method: 'POST',
       body: {
         strikerId: innings.strikerId, nonStrikerId: innings.nonStrikerId, bowlerId: innings.currentBowlerId,
-        commentary: commentary.trim() || undefined, ...body,
+        commentary: (commentaryOn && autoCorrect(commentary)) || undefined, ...body,
       },
     }),
     onSuccess: () => {
@@ -52,7 +60,9 @@ export default function Console({ match, innings, sides, xi }: {
   const needsBowler = innings.bowlerSelectionRequired || innings.currentBowlerId == null
   const blocked = busy || needsBowler
   // The popup opens by itself once per over; closing it leaves a button to reopen it (e.g. to undo first).
-  const bowlerOpen = dialog === 'bowler' || (needsBowler && !dialog && !busy && dismissedBowler !== innings.legalBalls)
+  // With commentary on, an over's end first offers the commentary popup, then the bowler popup.
+  const overNoteOpen = commentaryOn && needsBowler && innings.legalBalls > 0 && innings.legalBalls % 6 === 0 && !dialog && !busy && overNoteDone !== innings.legalBalls
+  const bowlerOpen = dialog === 'bowler' || (needsBowler && !dialog && !busy && !overNoteOpen && dismissedBowler !== innings.legalBalls)
 
   const error = ball.error ?? undo.error ?? deliveries.error ?? batting.error ?? bowling.error
   const lost = ball.error instanceof ApiError && ball.error.status === 0
@@ -136,11 +146,11 @@ export default function Console({ match, innings, sides, xi }: {
               WICKET
             </button>
           </div>
-          <label className="mt-3 block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">Commentary (optional)</span>
-            <input className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm" maxLength={255}
-              value={commentary} onChange={(e) => setCommentary(e.target.value)} placeholder="Add a note for this ball" />
-          </label>
+          <div className="mt-3">
+            <Check label="Commentary" checked={commentaryOn}
+              onChange={(e) => { setCommentaryOn(e.target.checked); if (!e.target.checked) setCommentary('') }} />
+          </div>
+          {commentaryOn && <CommentBox matchId={match.id} value={commentary} onChange={setCommentary} />}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Button type="button" className={outline} disabled={busy || !deliveries.data?.length}
               onClick={() => undo.mutate({ path: `/api/innings/${innings.id}/deliveries/last`, method: 'DELETE' })}>
@@ -151,12 +161,24 @@ export default function Console({ match, innings, sides, xi }: {
         </Card>
       </div>
 
+      {overNoteOpen && (
+        <OverCommentDialog matchId={match.id} over={Math.floor(innings.legalBalls / 6)} onClose={() => setOverNoteDone(innings.legalBalls)} />
+      )}
       {bowlerOpen && bowling.data && innings.bowlerSelectionRequired && (
         <BowlerDialog innings={innings} match={match} figures={bowling.data}
+          additional={(onAdded) => (
+            <AdditionalPlayerButton match={match} side={bowlSide} xi={xi} bowlersOnly onAdded={onAdded}
+              unavailableIds={innings.currentBowlerId ? [innings.currentBowlerId] : []} />
+          )}
           onClose={() => { setDialog(undefined); setDismissedBowler(innings.legalBalls) }} />
       )}
       {dialog === 'wicket' && (
-        <WicketDialog innings={innings} extras={extras} fielders={bowlSide.players} nextBatters={nextBatters} pending={ball.isPending} error={ball.error}
+        <WicketDialog innings={innings} extras={extras} fielders={bowlSide.players}
+          substituteFielders={bowlSide.squad.filter((p) => !bowlSide.players.some((x) => x.id === p.id))} nextBatters={nextBatters} pending={ball.isPending} error={ball.error}
+          additional={(onAdded) => (
+            <AdditionalPlayerButton match={match} side={batSide} xi={xi} onAdded={onAdded}
+              unavailableIds={[innings.strikerId, innings.nonStrikerId, ...gone].filter((id): id is number => id != null)} />
+          )}
           onClose={() => { setDialog(undefined); ball.reset() }} onConfirm={(w) => ball.mutate(wicketBody(extras, w))} />
       )}
       {dialog === 'more' && (

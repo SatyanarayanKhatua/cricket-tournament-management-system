@@ -20,7 +20,7 @@ function Stage({ match, innings, xi }: { match: Match; innings: Innings[]; xi: P
   }
   if (live && match.status === 'LIVE') return <Console key={live.id} match={match} innings={live} sides={sides} xi={xi} />
   if (match.status === 'SCHEDULED' && !ordered.length) return <Setup match={match} sides={sides} xi={xi} />
-  return <Break match={match} innings={ordered} sides={sides} />
+  return <Break match={match} innings={ordered} sides={sides} xi={xi} />
 }
 
 export default function MatchScoring() {

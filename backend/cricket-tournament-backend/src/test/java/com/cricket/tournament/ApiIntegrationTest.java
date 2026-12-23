@@ -1392,6 +1392,9 @@ class ApiIntegrationTest {
 
         // finish the match: B scores 5, A chases 6 and wins; A's substitute can bowl later
         penaltyThenDots(in1, b.get(5), b.get(6), a.get(0), 5);
+        // a0 has bowled, so even though the innings is over a0 cannot be replaced any more
+        send(post("/api/matches/" + match + "/substitutions"), sub.formatted(a.get(0), aSub, "INJURY"))
+                .andExpect(status().isConflict());
         long in2 = startInnings(match, 2, ta, tb, a.get(5), a.get(6));
         selectBowler(in2, b.get(0));
         ball(in2, a.get(5), a.get(6), b.get(0), ",\"batRuns\":6").andExpect(status().isOk());
@@ -1406,6 +1409,39 @@ class ApiIntegrationTest {
         long m2 = createMatch(tid, ta, tb, "CUSTOM", 1);
         send(put("/api/matches/" + m2 + "/player-of-the-match"), "{\"playerId\":" + a.get(5) + "}")
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void scorerCommentsGoLiveBetweenBalls() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Cm1");
+        long tb = createTeam(tid, "Cm2");
+        List<Long> a = createPlayers(ta, "CA");
+        List<Long> b = createPlayers(tb, "CB");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 1);
+        String url = "/api/matches/" + match + "/comments";
+
+        // only while the match is live
+        send(post(url), "{\"text\":\"Welcome\"}").andExpect(status().isConflict());
+
+        long in1 = startInnings(match, 1, ta, tb, a.get(5), a.get(6));
+        selectBowler(in1, b.get(0));
+
+        send(post(url), "{\"text\":\"   \"}").andExpect(status().isBadRequest());
+        send(post(url), "{\"text\":\"Play   starts\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value("Play starts"))
+                .andExpect(jsonPath("$.afterDeliveryNumber").value(0));
+
+        ball(in1, a.get(5), a.get(6), b.get(0), ",\"batRuns\":1").andExpect(status().isOk());
+        send(post(url), "{\"text\":\"Drinks break\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.afterDeliveryNumber").value(1))
+                .andExpect(jsonPath("$.inningsId").value(in1));
+
+        // public, oldest first
+        mvc.perform(get(url)).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].text").value("Play starts"))
+                .andExpect(jsonPath("$[1].text").value("Drinks break"));
     }
 
     /** Plays a one-over match where the side batting second chases 6 and wins. */

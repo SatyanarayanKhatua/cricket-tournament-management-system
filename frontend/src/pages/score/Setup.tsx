@@ -5,6 +5,7 @@ import { bowlersNeeded, canBowl } from '../../api/bowling'
 import { useSave } from '../../api/hooks'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Card, Select, outline } from '../../components/ui'
+import { AdditionalPlayerButton } from './AdditionalPlayer'
 import type { Side } from './useMatchData'
 
 type Sides = readonly [Side, Side]
@@ -99,8 +100,8 @@ function BowlerWarning({ match, team, bowlers }: { match: Match; team: string; b
 }
 
 /** Starts an innings: openers and first bowler. `batting` is fixed after the first innings. */
-export function Openers({ match, sides, inningsNumber, batting, onBack }: {
-  match: Match; sides: Sides; inningsNumber: number; batting?: number; onBack?: () => void
+export function Openers({ match, sides, xi, inningsNumber, batting, onBack }: {
+  match: Match; sides: Sides; xi: PlayingXi; inningsNumber: number; batting?: number; onBack?: () => void
 }) {
   const [chosenBatting, setBatting] = useState(batting ?? match.team1Id)
   const [striker, setStriker] = useState('')
@@ -142,7 +143,15 @@ export function Openers({ match, sides, inningsNumber, batting, onBack }: {
       )}
       <Select label="Striker" value={striker} onChange={(e) => setStriker(e.target.value)}>{options(bat.players, nonStriker)}</Select>
       <Select label="Non-striker" value={nonStriker} onChange={(e) => setNonStriker(e.target.value)}>{options(bat.players, striker)}</Select>
+      <div className="-mt-1 mb-3">
+        <AdditionalPlayerButton match={match} side={bat} xi={xi} unavailableIds={[striker, nonStriker].filter(Boolean).map(Number)}
+          onAdded={(id) => (striker ? setNonStriker(String(id)) : setStriker(String(id)))} />
+      </div>
       <Select label="Opening bowler" value={bowler} onChange={(e) => setBowler(e.target.value)}>{options(bowlers)}</Select>
+      <div className="-mt-1 mb-3">
+        <AdditionalPlayerButton match={match} side={bowl} xi={xi} bowlersOnly unavailableIds={[Number(bowler)].filter(Boolean)}
+          onAdded={(id) => setBowler(String(id))} />
+      </div>
       <BowlerWarning match={match} team={bowl.name} bowlers={bowlers.length} />
       <div className="flex justify-between">
         {onBack ? <Button type="button" className={outline} onClick={onBack}>Back</Button> : <span />}
@@ -168,7 +177,7 @@ export default function Setup({ match, sides, xi }: { match: Match; sides: Sides
       </ol>
       {step === 0 && <Toss match={match} onDone={() => setStep(1)} />}
       {step === 1 && <ElevenPicker match={match} sides={sides} xi={xi} onBack={() => setStep(0)} onDone={() => setStep(2)} />}
-      {step === 2 && <Openers match={match} sides={sides} inningsNumber={1} batting={battingFirst} onBack={() => setStep(1)} />}
+      {step === 2 && <Openers match={match} sides={sides} xi={xi} inningsNumber={1} batting={battingFirst} onBack={() => setStep(1)} />}
     </>
   )
 }

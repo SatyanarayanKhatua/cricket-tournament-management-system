@@ -40,6 +40,14 @@ public interface BallDeliveryRepository
     List<BallDelivery> findInvolving(
             @org.springframework.data.repository.query.Param("id") Long playerId);
 
+    // Has the player already batted (at either end) or bowled in this match?
+    @org.springframework.data.jpa.repository.Query(
+            "select count(d) > 0 from BallDelivery d where d.innings.match.id = :mid"
+            + " and (d.striker.id = :id or d.nonStriker.id = :id or d.bowler.id = :id)")
+    boolean hasBattedOrBowledInMatch(
+            @org.springframework.data.repository.query.Param("mid") Long matchId,
+            @org.springframework.data.repository.query.Param("id") Long playerId);
+
     // Has the player taken part in any recorded delivery?
     @org.springframework.data.jpa.repository.Query(
             "select count(d) > 0 from BallDelivery d where d.striker.id = :id"

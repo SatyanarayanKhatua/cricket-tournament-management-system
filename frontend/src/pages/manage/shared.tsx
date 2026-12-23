@@ -55,12 +55,12 @@ export function RowActions({ name, onEdit, onDelete }: { name: string; onEdit?: 
   )
 }
 
-export function Panel({ title, children, onCancel }: { title: string; children: ReactNode; onCancel?: () => void }) {
+export function Panel({ title, children, onCancel, cancelLabel = 'Cancel' }: { title: string; children: ReactNode; onCancel?: () => void; cancelLabel?: string }) {
   return (
     <Card>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-base font-bold">{title}</h2>
-        {onCancel && <button type="button" className="cursor-pointer text-emerald-700 underline" onClick={onCancel}>Cancel</button>}
+        {onCancel && <button type="button" className="cursor-pointer text-emerald-700 underline" onClick={onCancel}>{cancelLabel}</button>}
       </div>
       {children}
     </Card>

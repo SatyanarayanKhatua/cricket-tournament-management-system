@@ -32,13 +32,16 @@ public class LiveUpdateService {
     private final Map<Long, List<SseEmitter>> emitters = new ConcurrentHashMap<>();
     private final MatchService matchService;
     private final InningsService inningsService;
+    private final CommentService commentService;
 
     private final int maxConnections;
 
     public LiveUpdateService(MatchService matchService, InningsService inningsService,
+            CommentService commentService,
             @Value("${app.live.max-connections:500}") int maxConnections) {
         this.matchService = matchService;
         this.inningsService = inningsService;
+        this.commentService = commentService;
         this.maxConnections = maxConnections;
     }
 
@@ -105,7 +108,8 @@ public class LiveUpdateService {
 
     private Object payload(Long matchId) {
         return Map.of("match", matchService.getMatchById(matchId),
-                "innings", inningsService.getInningsByMatch(matchId));
+                "innings", inningsService.getInningsByMatch(matchId),
+                "comments", commentService.list(matchId));
     }
 
     private void send(SseEmitter emitter, List<SseEmitter> list, String name, Object data) {
