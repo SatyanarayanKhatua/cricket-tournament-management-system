@@ -1452,7 +1452,11 @@ class ApiIntegrationTest {
         send(put("/api/matches/" + match + "/player-of-the-match"), "{\"playerId\":" + other + "}")
                 .andExpect(status().is4xxClientError());
         send(put("/api/matches/" + match + "/player-of-the-match"), "{\"playerId\":" + a.get(5) + "}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.playerOfTheMatchId").value(a.get(5)));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.playerOfTheMatchId").value(a.get(5)))
+                .andExpect(jsonPath("$.resultLocked").value(true));
+        // saving the player of the match closes the result: the last ball can no longer be undone
+        mvc.perform(delete("/api/innings/" + in2 + "/deliveries/last").header("Authorization", adminAuth()))
+                .andExpect(status().isConflict());
         long m2 = createMatch(tid, ta, tb, "CUSTOM", 1);
         send(put("/api/matches/" + m2 + "/player-of-the-match"), "{\"playerId\":" + a.get(5) + "}")
                 .andExpect(status().isConflict());
@@ -1489,6 +1493,42 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].text").value("Play starts"))
                 .andExpect(jsonPath("$[1].text").value("Drinks break"));
+    }
+
+    @Test
+    void closingAFinishedMatchLocksItsResult() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Lk1");
+        long tb = createTeam(tid, "Lk2");
+        List<Long> p1 = createPlayers(ta, "LA");
+        List<Long> p2 = createPlayers(tb, "LB");
+        long m = createMatch(tid, ta, tb, "CUSTOM", 1);
+
+        // a match that is not finished cannot be closed
+        send(post("/api/matches/" + m + "/finalise"), null).andExpect(status().isConflict());
+
+        long i1 = startInnings(m, 1, ta, tb, p1.get(5), p1.get(6));
+        selectBowler(i1, p2.get(0));
+        penaltyThenDots(i1, p1.get(5), p1.get(6), p2.get(0), 5);
+        long i2 = startInnings(m, 2, tb, ta, p2.get(5), p2.get(6));
+        selectBowler(i2, p1.get(0));
+        ball(i2, p2.get(5), p2.get(6), p1.get(0), ",\"batRuns\":6").andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + m)).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.resultLocked").value(false));
+
+        // closing it (no player of the match chosen) locks the result; closing twice is harmless
+        send(post("/api/matches/" + m + "/finalise"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultLocked").value(true))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        send(post("/api/matches/" + m + "/finalise"), null).andExpect(status().isOk());
+
+        // nothing can be undone any more, and the match stays completed
+        mvc.perform(delete("/api/innings/" + i2 + "/deliveries/last").header("Authorization", adminAuth()))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/matches/" + m)).andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        // the player of the match can still be saved afterwards
+        send(put("/api/matches/" + m + "/player-of-the-match"), "{\"playerId\":" + p1.get(5) + "}").andExpect(status().isOk());
     }
 
     /** Plays a one-over match where the side batting second chases 6 and wins. */

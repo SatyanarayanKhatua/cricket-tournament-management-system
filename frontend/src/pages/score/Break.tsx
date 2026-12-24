@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useSave } from '../../api/hooks'
 import type { Innings, Match, PlayingXi } from '../../api/types'
 import { Alert, Button, Card, Check, Select, outline } from '../../components/ui'
@@ -23,11 +24,23 @@ export default function Break({ match, innings, sides, xi }: { match: Match; inn
   const [note, setNote] = useState('')
   const [commentaryOn, setCommentaryOn] = useCommentaryEnabled()
   const save = useSave()
+  const navigate = useNavigate()
+  // Closing the match, or saving its player of the match, locks the result and returns to the home page.
+  const finish = useSave(() => navigate('/'))
   const base = `/api/matches/${match.id}`
+  const busy = save.isPending || finish.isPending
+
+  const closeMatch = () => {
+    const noPlayer = !match.playerOfTheMatchId && !player
+    const ok = window.confirm(
+      `Close this match? Once it is closed, the last ball can no longer be undone.${noPlayer ? '\n\nNo player of the match has been chosen.' : ''}`,
+    )
+    if (ok) finish.mutate({ path: `${base}/finalise` })
+  }
 
   return (
     <div className="mx-auto max-w-xl">
-      {save.error && <Alert>{save.error.message}</Alert>}
+      {(save.error ?? finish.error) && <Alert>{(save.error ?? finish.error)!.message}</Alert>}
       <Card className="mb-3">
         <h2 className="mb-2 text-base font-bold">{finished ? match.resultSummary ?? 'Match over' : 'Innings break'}</h2>
         {innings.map((i) => (
@@ -37,12 +50,18 @@ export default function Break({ match, innings, sides, xi }: { match: Match; inn
           </p>
         ))}
         <div className="mt-3 flex flex-wrap gap-2">
-          {last && match.status !== 'CANCELLED' && (
-            <Button type="button" className={outline} disabled={save.isPending}
+          {last && match.status !== 'CANCELLED' && !match.resultLocked && (
+            <Button type="button" className={outline} disabled={busy}
               onClick={() => window.confirm('Undo the last ball? This reopens the innings.')
                 && save.mutate({ path: `/api/innings/${last.id}/deliveries/last`, method: 'DELETE' })}>
               ↶ Undo last ball
             </Button>
+          )}
+          {match.status === 'COMPLETED' && !match.resultLocked && (
+            <Button type="button" disabled={busy} onClick={closeMatch}>Close</Button>
+          )}
+          {(match.resultLocked || match.status === 'CANCELLED') && (
+            <Link to="/" className="inline-block rounded-lg bg-accent px-4 py-2 font-bold text-white shadow-sm transition hover:brightness-110">Close</Link>
           )}
           {!finished && test && innings.length === 2 && !match.followOnEnforced && (
             <Button type="button" className={outline} disabled={save.isPending} onClick={() => save.mutate({ path: `${base}/follow-on` })}>
@@ -56,6 +75,7 @@ export default function Break({ match, innings, sides, xi }: { match: Match; inn
             </Button>
           )}
         </div>
+        {match.resultLocked && <p className="mt-3 text-sm text-muted">This match is closed, so its last ball can no longer be undone.</p>}
       </Card>
 
       {match.status === 'LIVE' && (
@@ -75,11 +95,11 @@ export default function Break({ match, innings, sides, xi }: { match: Match; inn
             <option value="">Choose a player</option>
             {sides.flatMap((s) => s.players).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
-          <Button disabled={!player || save.isPending}
-            onClick={() => save.mutate({ path: `${base}/player-of-the-match`, method: 'PUT', body: { playerId: Number(player) } })}>
-            Save
+          <Button disabled={!player || busy}
+            onClick={() => finish.mutate({ path: `${base}/player-of-the-match`, method: 'PUT', body: { playerId: Number(player) } })}>
+            {finish.isPending ? 'Saving…' : 'Save and close'}
           </Button>
-          {save.isSuccess && <span className="ml-3 text-accent">Saved</span>}
+          <p className="mt-2 text-xs text-muted">Saving closes the match: the last ball can no longer be undone and you return to the home page.</p>
         </Card>
       )}
 

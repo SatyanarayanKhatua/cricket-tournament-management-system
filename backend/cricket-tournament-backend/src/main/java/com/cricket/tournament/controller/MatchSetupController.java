@@ -45,6 +45,12 @@ public class MatchSetupController {
         return setupService.substitute(matchId, request);
     }
 
+    // Close a finished match: from now on no ball can be undone
+    @PostMapping("/finalise")
+    public MatchResponse finalise(@PathVariable Long matchId) {
+        return setupService.finaliseResult(matchId);
+    }
+
     @PutMapping("/player-of-the-match")
     public MatchResponse setPlayerOfTheMatch(@PathVariable Long matchId,
             @Valid @RequestBody PlayerOfMatchRequest request) {

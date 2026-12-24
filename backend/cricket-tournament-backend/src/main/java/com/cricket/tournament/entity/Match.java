@@ -80,6 +80,10 @@ public class Match {
     @Column(name = "cancelled_by", length = 50)
     private String cancelledBy;
 
+    // True once the scorer has closed the finished match: nothing can be undone after that
+    @Column(name = "result_locked", nullable = false)
+    private boolean resultLocked = false;
+
     // FR-21: configurable rules, locked once the match leaves SCHEDULED
     @Column(name = "max_overs_per_bowler")
     private Integer maxOversPerBowler;
@@ -309,6 +313,8 @@ public class Match {
 
     public String getCancelReason() { return cancelReason; }
     public void setCancelReason(String cancelReason) { this.cancelReason = cancelReason; }
+    public boolean isResultLocked() { return resultLocked; }
+    public void setResultLocked(boolean resultLocked) { this.resultLocked = resultLocked; }
     public String getCancelledBy() { return cancelledBy; }
     public void setCancelledBy(String cancelledBy) { this.cancelledBy = cancelledBy; }
 }

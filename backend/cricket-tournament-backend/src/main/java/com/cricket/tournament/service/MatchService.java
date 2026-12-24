@@ -395,6 +395,7 @@ public class MatchService {
         );
 
         response.setCancelReason(match.getCancelReason());
+        response.setResultLocked(match.isResultLocked());
         response.setMaxOversPerBowler(match.getMaxOversPerBowler());
         response.setConsecutiveOverRestriction(
                 match.isConsecutiveOverRestriction());
