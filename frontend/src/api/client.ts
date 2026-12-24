@@ -1,7 +1,16 @@
 import { getSession, setSession } from '../auth/sessionStore'
 import type { Session } from './types'
 
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8081'
+/**
+ * The backend address from the build settings, tidied: stray spaces and trailing slashes are dropped.
+ * (A single trailing space in VITE_API_URL once turned every request into an invalid address.)
+ */
+export function cleanBaseUrl(raw: string | undefined, fallback = 'http://localhost:8081'): string {
+  const cleaned = (raw ?? '').trim().replace(/\/+$/, '')
+  return cleaned || fallback
+}
+
+export const API_URL = cleanBaseUrl(import.meta.env.VITE_API_URL)
 
 export class ApiError extends Error {
   status: number

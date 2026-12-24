@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSession, setSession } from '../auth/sessionStore'
-import { api } from './client'
+import { api, cleanBaseUrl } from './client'
 
 const store = new Map<string, string>()
 vi.stubGlobal('localStorage', {
@@ -46,5 +46,24 @@ describe('api', () => {
     server(500)
     await expect(api('/a')).rejects.toThrow()
     expect(getSession()).toEqual(old)
+  })
+})
+
+describe('cleanBaseUrl', () => {
+  it('drops stray spaces and trailing slashes', () => {
+    expect(cleanBaseUrl('https://api.example.com ')).toBe('https://api.example.com')
+    expect(cleanBaseUrl('  https://api.example.com/')).toBe('https://api.example.com')
+    expect(cleanBaseUrl('https://api.example.com///')).toBe('https://api.example.com')
+  })
+
+  it('leaves a clean address alone', () => {
+    expect(cleanBaseUrl('https://api.example.com')).toBe('https://api.example.com')
+    expect(cleanBaseUrl('http://localhost:8081')).toBe('http://localhost:8081')
+  })
+
+  it('falls back to the local backend when nothing usable is set', () => {
+    expect(cleanBaseUrl(undefined)).toBe('http://localhost:8081')
+    expect(cleanBaseUrl('')).toBe('http://localhost:8081')
+    expect(cleanBaseUrl('   ')).toBe('http://localhost:8081')
   })
 })
