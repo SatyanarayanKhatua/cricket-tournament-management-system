@@ -16,6 +16,8 @@ export interface Tournament {
   endDate: string
   status: 'UPCOMING' | 'ONGOING' | 'COMPLETED'
   playoffsEnabled: boolean
+  championTeamId: number | null
+  championTeamName: string | null
 }
 
 export interface Match {
@@ -68,7 +70,24 @@ export interface Standing {
   position: number
   teamId: number
   teamName: string
+  played: number
+  won: number
+  lost: number
+  tied: number
+  drawn: number
+  noResult: number
   points: number
+  netRunRate: number
+}
+
+/** A player's figures across a tournament (the top batters and bowlers lists). */
+export interface PlayerStats {
+  playerId: number
+  name: string
+  teamName: string
+  matches: number
+  batting: { innings: number; notOuts: number; runs: number; ballsFaced: number; fours: number; sixes: number; highScore: number; fifties: number; hundreds: number; average: number | null; strikeRate: number }
+  bowling: { innings: number; legalBalls: number; overs: string; runsConceded: number; wickets: number; bestFigures: string | null; average: number | null; economy: number }
 }
 
 export interface Innings {

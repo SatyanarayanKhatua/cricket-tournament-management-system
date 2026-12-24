@@ -4,6 +4,8 @@ import { api } from '../api/client'
 import type { Innings, Match, Tournament } from '../api/types'
 import { useSession } from '../auth/useAuth'
 import { Alert, Card } from '../components/ui'
+import MatchRow from './MatchRow'
+import { recentResults } from './results'
 
 const REFRESH_MS = 10_000
 
@@ -84,7 +86,13 @@ export default function Home() {
     queryFn: () => api<Match[]>('/api/matches?status=LIVE'),
     refetchInterval: REFRESH_MS,
   })
+  const finished = useQuery({
+    queryKey: ['matches', 'COMPLETED'],
+    queryFn: () => api<Match[]>('/api/matches?status=COMPLETED'),
+    refetchInterval: 30_000,
+  })
   const tournaments = useQuery({ queryKey: ['tournaments'], queryFn: () => api<Tournament[]>('/api/tournaments') })
+  const results = recentResults(finished.data ?? [])
 
   return (
     <>
@@ -98,6 +106,14 @@ export default function Home() {
         {live.data?.map((match) => <LiveCard key={match.id} match={match} />)}
       </div>
 
+      <h2 className="mt-7 mb-4 text-xl font-bold">Recent results</h2>
+      {finished.error && <Alert>{finished.error.message}</Alert>}
+      {finished.isPending && <p className="text-muted">Loading…</p>}
+      {finished.data && results.length === 0 && <p className="text-muted">No match has finished yet.</p>}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {results.map((m) => <MatchRow key={m.id} match={m} showTournament />)}
+      </div>
+
       <h2 className="mt-7 mb-4 text-xl font-bold">Tournaments</h2>
       {tournaments.error && <Alert>{tournaments.error.message}</Alert>}
       {tournaments.isPending && <p className="text-muted">Loading…</p>}
@@ -106,17 +122,22 @@ export default function Home() {
         <Card className="overflow-x-auto">
           <table className="w-full min-w-160 text-left">
             <thead className="text-xs uppercase text-muted">
-              <tr>{['Tournament', 'Location', 'Format', 'Dates', 'Status'].map((h) => <th key={h} className="p-2">{h}</th>)}</tr>
+              <tr>{['Tournament', 'Location', 'Format', 'Dates', 'Status', ''].map((h, i) => <th key={i} className="p-2">{h}</th>)}</tr>
             </thead>
             <tbody>
               {tournaments.data.map((t) => (
                 <tr key={t.id} className="border-t border-line">
-                  <td className="p-2 font-bold">{t.name}</td>
+                  <td className="p-2 font-bold">
+                    <Link to={`/tournaments/${t.id}`} className="text-deep underline decoration-line-strong underline-offset-4 hover:text-accent">{t.name}</Link>
+                  </td>
                   <td className="p-2">{t.location}</td>
                   <td className="p-2">{t.format}</td>
                   <td className="p-2">{date(t.startDate)} – {date(t.endDate)}</td>
                   <td className="p-2">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${badge[t.status]}`}>{t.status}</span>
+                  </td>
+                  <td className="p-2 text-right">
+                    <Link to={`/tournaments/${t.id}`} className="font-bold text-accent hover:underline">Matches & table →</Link>
                   </td>
                 </tr>
               ))}
