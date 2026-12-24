@@ -13,7 +13,7 @@ export interface FeedBall {
   /** Cricket-style label such as 12.3 (twelve overs done, third ball of the next). */
   label: string
   symbol: string
-  tone: 'dot' | 'run' | 'boundary' | 'wicket' | 'extra'
+  tone: 'dot' | 'run' | 'boundary' | 'six' | 'wicket' | 'extra'
   text: string
   /** A second line for milestones (fifty, hundred, hat-trick) and for the end of an over. */
   note: string | null
@@ -62,7 +62,7 @@ function describe(d: Delivery): Pick<FeedBall, 'symbol' | 'tone' | 'text'> {
     outcome = `wide, ${plural(d.wideRuns)}`
   } else if (d.noBallRuns > 0) {
     symbol = d.batRuns > 0 ? `${d.batRuns}Nb` : 'Nb'
-    tone = d.batRuns >= 4 ? 'boundary' : 'extra'
+    tone = d.batRuns >= 6 ? 'six' : d.batRuns >= 4 ? 'boundary' : 'extra'
     outcome = d.batRuns > 0 ? `no ball, ${plural(d.batRuns)} off the bat, free hit next` : 'no ball, free hit next'
   } else if (d.byeRuns > 0) {
     symbol = `${d.byeRuns}B`
@@ -78,7 +78,7 @@ function describe(d: Delivery): Pick<FeedBall, 'symbol' | 'tone' | 'text'> {
     outcome = pick(DOT, d.id)
   } else {
     symbol = String(d.batRuns)
-    tone = d.batRuns >= 4 ? 'boundary' : 'run'
+    tone = d.batRuns >= 6 ? 'six' : d.batRuns >= 4 ? 'boundary' : 'run'
     const options = { 1: SINGLE, 2: DOUBLE, 3: TRIPLE, 4: FOUR, 6: SIX }[d.batRuns as 1 | 2 | 3 | 4 | 6]
     outcome = options ? pick(options, d.id) : plural(d.batRuns)
   }

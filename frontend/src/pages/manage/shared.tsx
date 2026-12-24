@@ -10,8 +10,8 @@ export function TournamentPicker({ children }: { children: (tournament: Tourname
   const [params, setParams] = useSearchParams()
 
   if (error) return <Alert>{error.message}</Alert>
-  if (isPending) return <p className="text-slate-500">Loading…</p>
-  if (!data.length) return <p className="text-slate-500">Create a tournament first.</p>
+  if (isPending) return <p className="text-muted">Loading…</p>
+  if (!data.length) return <p className="text-muted">Create a tournament first.</p>
   const selected = data.find((t) => t.id === Number(params.get('tournament'))) ?? data[0]
 
   return (
@@ -28,11 +28,11 @@ export function TournamentPicker({ children }: { children: (tournament: Tourname
 }
 
 export function Table({ heads, empty, children, rows }: { heads: string[]; empty: string; rows: number; children: ReactNode }) {
-  if (!rows) return <p className="text-slate-500">{empty}</p>
+  if (!rows) return <p className="text-muted">{empty}</p>
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left [&_td]:p-2 [&_tbody_tr]:border-t [&_tbody_tr]:border-slate-100">
-        <thead className="text-xs uppercase text-slate-500">
+      <table className="w-full text-left [&_td]:p-2 [&_tbody_tr]:border-t [&_tbody_tr]:border-line">
+        <thead className="text-xs uppercase text-muted">
           <tr>{heads.map((h, i) => <th key={i} className="p-2">{h}</th>)}</tr>
         </thead>
         <tbody>{children}</tbody>
@@ -60,7 +60,7 @@ export function Panel({ title, children, onCancel, cancelLabel = 'Cancel' }: { t
     <Card>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-base font-bold">{title}</h2>
-        {onCancel && <button type="button" className="cursor-pointer text-emerald-700 underline" onClick={onCancel}>{cancelLabel}</button>}
+        {onCancel && <button type="button" className="cursor-pointer text-accent underline" onClick={onCancel}>{cancelLabel}</button>}
       </div>
       {children}
     </Card>

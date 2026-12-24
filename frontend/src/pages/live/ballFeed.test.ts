@@ -50,7 +50,7 @@ describe('buildFeed', () => {
     const feed = buildFeed([ball(), ball({ batRuns: 1, totalRuns: 1 }), ball({ batRuns: 4, totalRuns: 4 }), ball({ batRuns: 6, totalRuns: 6 })])
     expect(feed.map((b) => b.symbol)).toEqual(['•', '1', '4', '6'])
     expect(feed[2].text).toMatch(/^Starc to Rohit, FOUR/)
-    expect(feed[3].tone).toBe('boundary')
+    expect(feed[3].tone).toBe('six')
     expect(feed[3].text).toMatch(/^Starc to Rohit, SIX/)
   })
 

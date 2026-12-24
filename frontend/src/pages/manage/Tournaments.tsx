@@ -63,7 +63,7 @@ export default function Tournaments() {
         <Table heads={['Name', 'Format', 'Status', '']} rows={data.length} empty="No tournaments yet. Create the first one.">
           {data.map((t) => (
             <tr key={t.id}>
-              <td><Link className="font-semibold text-emerald-700 underline" to={`/manage/teams?tournament=${t.id}`}>{t.name}</Link></td>
+              <td><Link className="font-semibold text-accent underline" to={`/manage/teams?tournament=${t.id}`}>{t.name}</Link></td>
               <td>{t.format}</td>
               <td>{t.status}</td>
               <td>

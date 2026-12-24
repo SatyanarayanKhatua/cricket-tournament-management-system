@@ -35,7 +35,7 @@ export default function Login() {
         <Field label="Password" type="password" autoComplete="current-password" error={errors.password?.message} {...register('password')} />
         <Button className="w-full" disabled={isSubmitting}>{isSubmitting ? 'Logging in…' : 'Log in'}</Button>
       </form>
-      <p className="mt-4 text-slate-500">New scorer? <Link to="/register" className="text-emerald-700 underline">Register</Link></p>
+      <p className="mt-4 text-muted">New scorer? <Link to="/register" className="text-accent underline">Register</Link></p>
     </FormCard>
   )
 }

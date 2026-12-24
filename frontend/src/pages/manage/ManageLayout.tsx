@@ -21,10 +21,10 @@ export default function ManageLayout() {
   return (
     <>
       <h1 className="mb-3 text-2xl font-bold">Manage</h1>
-      <nav className="mb-4 flex gap-6 overflow-x-auto whitespace-nowrap border-b border-slate-200">
+      <nav className="mb-4 flex gap-6 overflow-x-auto whitespace-nowrap border-b border-line">
         {tabs.map(([path, label]) => (
           <NavLink key={path} to={{ pathname: path, search: params.toString() }}
-            className={({ isActive }) => `py-2 ${isActive ? 'border-b-3 border-emerald-700 font-bold text-emerald-700' : 'text-slate-500'}`}>
+            className={({ isActive }) => `py-2 ${isActive ? 'border-b-3 border-accent font-bold text-accent' : 'text-muted'}`}>
             {label}
           </NavLink>
         ))}

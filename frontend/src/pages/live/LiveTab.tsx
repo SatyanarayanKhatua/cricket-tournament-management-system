@@ -17,18 +17,40 @@ interface Partnership {
 }
 
 const chip: Record<FeedBall['tone'], string> = {
-  dot: 'bg-slate-200 text-slate-600',
+  dot: 'bg-tint-strong text-muted',
   run: 'bg-sky-100 text-sky-800',
-  boundary: 'bg-emerald-600 text-white',
-  wicket: 'bg-red-600 text-white',
+  boundary: 'bg-grass text-white',
+  six: 'bg-warn text-[#3a2300]',
+  wicket: 'bg-bad text-white',
   extra: 'bg-amber-100 text-amber-800',
+}
+
+/** How far the chasing side is towards the target, as a ring that fills up. */
+function TargetRing({ runs, target }: { runs: number; target: number }) {
+  const pct = Math.min(100, Math.round((runs / target) * 100))
+  return (
+    <div className="relative size-24 shrink-0" role="img" aria-label={`${pct}% of the target`}>
+      <svg viewBox="0 0 132 132" className="-rotate-90">
+        <circle cx="66" cy="66" r="56" fill="none" strokeWidth="12" stroke="#e0f0e3" />
+        <circle
+          cx="66" cy="66" r="56" fill="none" strokeWidth="12" strokeLinecap="round" stroke="#2f9e44"
+          strokeDasharray="352" strokeDashoffset={352 * (1 - pct / 100)}
+          style={{ transition: 'stroke-dashoffset 1s cubic-bezier(0.2, 0.8, 0.2, 1)' }}
+        />
+      </svg>
+      <div className="absolute inset-0 grid place-content-center text-center">
+        <b className="text-xl tabular-nums">{pct}%</b>
+        <small className="text-[9px] tracking-wider text-muted">OF TARGET</small>
+      </div>
+    </div>
+  )
 }
 
 export function BallChip({ ball }: { ball: FeedBall }) {
   return (
     <span
       title={ball.text}
-      className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-sm font-bold ${chip[ball.tone]}`}
+      className={`chip-pop inline-flex size-10 min-w-10 items-center justify-center rounded-full px-1 text-sm font-black ${chip[ball.tone]}`}
     >
       {ball.symbol}
     </span>
@@ -37,7 +59,7 @@ export function BallChip({ ball }: { ball: FeedBall }) {
 
 export default function LiveTab({ match, innings }: { match: Match; innings: Innings[] }) {
   const current = currentInnings(innings)
-  if (!current) return <p className="text-slate-500">The match has not started yet.</p>
+  if (!current) return <p className="text-muted">The match has not started yet.</p>
   return <LiveBody key={current.id} match={match} innings={current} />
 }
 
@@ -73,32 +95,47 @@ function LiveBody({ match, innings }: { match: Match; innings: Innings }) {
     <Card>
       {error && <Alert>{error.message}</Alert>}
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <p className="text-slate-500">{innings.battingTeamName} · innings {innings.inningsNumber}{innings.superOver ? ' (super over)' : ''}</p>
-          <p className="text-4xl font-extrabold tabular-nums">
-            {innings.totalRuns}/{innings.wickets}
-            <span className="ml-2 text-lg font-semibold text-slate-500">
-              ({innings.oversCompleted}{innings.oversLimit ? `/${innings.oversLimit}` : ''} ov)
-            </span>
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-4">
+          {innings.target != null && <TargetRing runs={innings.totalRuns} target={innings.target} />}
+          <div>
+            <p className="text-muted">{innings.battingTeamName} · innings {innings.inningsNumber}{innings.superOver ? ' (super over)' : ''}</p>
+            {/* keyed on the score so the number pulses every time it changes */}
+            <p key={`${innings.totalRuns}-${innings.wickets}`} className="bump inline-block text-5xl font-black tabular-nums text-deep">
+              {innings.totalRuns}/{innings.wickets}
+              <span className="ml-2 text-lg font-semibold text-muted">
+                ({innings.oversCompleted}{innings.oversLimit ? `/${innings.oversLimit}` : ''} ov)
+              </span>
+            </p>
+          </div>
         </div>
-        <div className="text-right text-sm">
-          <p>CRR <span className="font-bold">{crr.toFixed(2)}</span></p>
-          {rrr != null && <p>RRR <span className="font-bold">{rrr.toFixed(2)}</span></p>}
+        <div className="flex gap-2 text-sm">
+          <span className="rounded-full bg-tint-strong px-3 py-1 text-muted">CRR <b className="text-ink">{crr.toFixed(2)}</b></span>
+          {rrr != null && <span className="rounded-full bg-tint-strong px-3 py-1 text-muted">RRR <b className="text-ink">{rrr.toFixed(2)}</b></span>}
         </div>
       </div>
 
+      {innings.oversLimit ? (
+        <div className="relative mt-3 h-2.5 rounded-full bg-tint-strong" aria-hidden="true">
+          <span
+            className="relative block h-full rounded-full bg-gradient-to-r from-accent to-good transition-[width] duration-700"
+            style={{ width: `${Math.min(100, (innings.legalBalls / (innings.oversLimit * 6)) * 100)}%` }}
+          >
+            <span className="mini-ball absolute -right-2 top-1/2 -mt-2 !size-4" />
+          </span>
+        </div>
+      ) : null}
+
       {update && (
-        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p className="mt-3 rounded-lg bg-warn/15 px-3 py-2 text-sm text-amber-700">
           <span className="mr-2 font-bold">Update</span>{update.text}
         </p>
       )}
       {match.status === 'COMPLETED' && match.resultSummary && (
-        <p className="mt-2 font-semibold text-emerald-700">{match.resultSummary}</p>
+        <p className="mt-2 font-semibold text-accent">{match.resultSummary}</p>
       )}
       {inProgress && innings.runsLeft != null && innings.ballsRemaining != null && (
-        <p className="mt-2 font-semibold text-emerald-700">
+        <p className="mt-2 font-semibold text-accent">
           {innings.battingTeamName} need {innings.runsLeft} run{innings.runsLeft === 1 ? '' : 's'} from {innings.ballsRemaining} ball{innings.ballsRemaining === 1 ? '' : 's'}
         </p>
       )}
@@ -108,13 +145,13 @@ function LiveBody({ match, innings }: { match: Match; innings: Innings }) {
         <>
           <table className="mt-4 w-full text-left text-sm">
             <thead>
-              <tr><th className="py-1 text-xs uppercase text-slate-500">Batter</th>{['R', 'B', '4s', '6s', 'SR'].map((h) => <th key={h} className="py-1 text-right text-xs uppercase text-slate-500">{h}</th>)}</tr>
+              <tr><th className="py-1 text-xs uppercase text-muted">Batter</th>{['R', 'B', '4s', '6s', 'SR'].map((h) => <th key={h} className="py-1 text-right text-xs uppercase text-muted">{h}</th>)}</tr>
             </thead>
             <tbody>
               {batters.map((b) => {
                 const f = figures(b.id)
                 return (
-                  <tr key={b.id} className="border-t border-slate-100">
+                  <tr key={b.id} className="border-t border-line">
                     <td className="py-1 font-semibold">{b.name}{b.strike ? ' *' : ''}</td>
                     <td className="py-1 text-right font-bold tabular-nums">{f?.runs ?? 0}</td>
                     <td className="py-1 text-right tabular-nums">{f?.ballsFaced ?? 0}</td>
@@ -128,7 +165,7 @@ function LiveBody({ match, innings }: { match: Match; innings: Innings }) {
           </table>
 
           {unbroken && (
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-soft">
               Partnership: <span className="font-semibold">{unbroken.runs}</span> runs from {unbroken.balls} balls
             </p>
           )}
@@ -137,7 +174,7 @@ function LiveBody({ match, innings }: { match: Match; innings: Innings }) {
             <p className="mt-2 text-sm">
               <span className="font-semibold">{innings.currentBowlerName}</span>
               {bowler && (
-                <span className="text-slate-600">
+                <span className="text-soft">
                   {' '}{Math.floor(bowler.legalBalls / 6)}.{bowler.legalBalls % 6}-{bowler.runsConceded}-{bowler.wickets} (econ {bowler.economy.toFixed(2)})
                 </span>
               )}
@@ -148,18 +185,23 @@ function LiveBody({ match, innings }: { match: Match; innings: Innings }) {
 
       {!!over.length && (
         <div className="mt-4">
-          <p className="mb-1 text-xs uppercase text-slate-500">This over</p>
-          <div className="flex flex-wrap gap-1.5">{over.map((b) => <BallChip key={b.id} ball={b} />)}</div>
+          <p className="mb-1 text-xs uppercase text-muted">This over</p>
+          <div className="flex flex-wrap gap-2">
+            {over.map((b) => <BallChip key={b.id} ball={b} />)}
+            {Array.from({ length: Math.max(0, 6 - over.length) }, (_, i) => (
+              <span key={`empty-${i}`} className="size-10 rounded-full border-2 border-dashed border-line-strong" />
+            ))}
+          </div>
         </div>
       )}
 
       {recent.length > 1 && (
         <div className="mt-4">
-          <p className="mb-1 text-xs uppercase text-slate-500">Last overs</p>
+          <p className="mb-1 text-xs uppercase text-muted">Last overs</p>
           <div className="flex flex-wrap gap-2 text-sm">
             {recent.map((o) => (
-              <span key={o.over} className="rounded-md bg-slate-100 px-2 py-1">
-                Ov {o.over + 1}: <span className="font-bold">{o.runs}</span>{o.wickets > 0 && <span className="text-red-600"> · {o.wickets}W</span>}
+              <span key={o.over} className="rounded-md bg-tint-strong px-2 py-1">
+                Ov {o.over + 1}: <span className="font-bold">{o.runs}</span>{o.wickets > 0 && <span className="text-bad"> · {o.wickets}W</span>}
               </span>
             ))}
           </div>
@@ -167,13 +209,13 @@ function LiveBody({ match, innings }: { match: Match; innings: Innings }) {
       )}
 
       {!!feed.length && (
-        <div className="mt-4 border-t border-slate-100 pt-3 text-sm">
-          <p className="mb-1 text-xs uppercase text-slate-500">Latest</p>
+        <div className="mt-4 border-t border-line pt-3 text-sm">
+          <p className="mb-1 text-xs uppercase text-muted">Latest</p>
           <ul className="space-y-1">
             {[...feed].reverse().slice(0, 3).map((b) => (
               <li key={b.id}>
-                <span className="mr-2 font-mono text-slate-500">{b.label}</span>{b.text}
-                {b.note && <span className="block font-semibold text-emerald-700">{b.note}</span>}
+                <span className="mr-2 font-mono text-muted">{b.label}</span>{b.text}
+                {b.note && <span className="block font-semibold text-accent">{b.note}</span>}
               </li>
             ))}
           </ul>

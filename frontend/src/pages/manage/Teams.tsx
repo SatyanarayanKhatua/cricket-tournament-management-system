@@ -186,10 +186,10 @@ function Squad({ tournament }: { tournament: Tournament }) {
             <h2 className="text-base font-bold">Teams</h2>
             <Button type="button" className={small} onClick={() => setTeamForm(null)}>+ New team</Button>
           </div>
-          {teams.data?.length === 0 && <p className="text-slate-500">No teams yet.</p>}
+          {teams.data?.length === 0 && <p className="text-muted">No teams yet.</p>}
           {teams.data?.map((t) => (
             <button key={t.id} onClick={() => select(t.id)} aria-pressed={!creating && t.id === team?.id}
-              className={`mb-2 w-full cursor-pointer rounded-lg border-2 p-2 font-semibold ${!creating && t.id === team?.id ? 'border-emerald-700 bg-emerald-50' : 'border-slate-200'}`}>
+              className={`mb-2 w-full cursor-pointer rounded-lg border-2 p-2 font-semibold ${!creating && t.id === team?.id ? 'border-accent bg-accent/15' : 'border-line'}`}>
               {t.name}
             </button>
           ))}
@@ -197,13 +197,13 @@ function Squad({ tournament }: { tournament: Tournament }) {
 
         <Card>
           {creating ? (
-            <p className="text-slate-500">Fill in the new team's details, then save. You can add its players right after.</p>
+            <p className="text-muted">Fill in the new team's details, then save. You can add its players right after.</p>
           ) : team ? (
             <>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold">
                   {team.name} players ({players.data?.length ?? 0})
-                  <span className="ml-2 text-xs font-normal text-slate-500">{players.data?.filter(canBowl).length ?? 0} can bowl</span>
+                  <span className="ml-2 text-xs font-normal text-muted">{players.data?.filter(canBowl).length ?? 0} can bowl</span>
                 </h2>
                 <div className="flex gap-2">
                   {!addingPlayers && <Button type="button" className={small} onClick={() => setAddingPlayers(true)}>+ Add player</Button>}
@@ -228,7 +228,7 @@ function Squad({ tournament }: { tournament: Tournament }) {
                 ))}
               </Table>
             </>
-          ) : <p className="text-slate-500">Add a team to start building squads.</p>}
+          ) : <p className="text-muted">Add a team to start building squads.</p>}
         </Card>
 
         <div className="flex flex-col gap-4">

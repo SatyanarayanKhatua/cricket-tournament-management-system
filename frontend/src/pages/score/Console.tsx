@@ -84,35 +84,35 @@ export default function Console({ match, innings, sides, xi }: {
         <div className="flex flex-col gap-3">
           <Card>
             <div className="flex items-center justify-between gap-3">
-              <p className="text-3xl font-bold lg:text-4xl">
-                {innings.totalRuns}/{innings.wickets} <small className="text-base text-slate-500">({innings.oversCompleted}{innings.oversLimit ? ` / ${innings.oversLimit}` : ''})</small>
+              <p className=" text-3xl font-extrabold lg:text-4xl">
+                {innings.totalRuns}/{innings.wickets} <small className="text-base text-muted">({innings.oversCompleted}{innings.oversLimit ? ` / ${innings.oversLimit}` : ''})</small>
               </p>
               <div className="text-right">
                 {innings.target != null && <p className="font-bold">Target {innings.target}</p>}
                 {innings.runsLeft != null && (
-                  <p className="font-bold text-emerald-700">
+                  <p className="font-bold text-accent">
                     {innings.ballsRemaining != null ? `${innings.runsLeft} from ${innings.ballsRemaining}` : `${innings.runsLeft} to win`}
                   </p>
                 )}
-                {innings.freeHit && <p className="rounded-full bg-amber-100 px-2 text-xs font-bold text-amber-800">FREE HIT</p>}
+                {innings.freeHit && <p className="rounded-full bg-warn/15 px-2 text-xs font-bold text-amber-700">FREE HIT</p>}
               </div>
             </div>
-            <div className="mt-2 border-t border-slate-100 pt-2">
+            <div className="mt-2 border-t border-line pt-2">
               {atCrease.map((b, i) => (
                 <div key={i} className="flex justify-between">
                   <span className={i ? '' : 'font-bold'}>{b.name}{i ? '' : ' *'}</span>
                   <span>{b.figures?.runs ?? 0} ({b.figures?.ballsFaced ?? 0})</span>
                 </div>
               ))}
-              <div className="mt-1 flex justify-between text-slate-500">
+              <div className="mt-1 flex justify-between text-muted">
                 <span>{needsBowler ? 'Waiting for a bowler' : innings.currentBowlerName}</span>
                 {!needsBowler && <span>{overs(bowler?.legalBalls ?? 0)}-{bowler?.runsConceded ?? 0}-{bowler?.wickets ?? 0}</span>}
               </div>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="This over">
-              <span className="mr-1 text-slate-500">This over</span>
+              <span className="mr-1 text-muted">This over</span>
               {thisOver.map((d) => (
-                <span key={d.id} className={`flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 font-bold ${d.wicket ? 'bg-red-600 text-white' : d.batRuns >= 4 ? 'bg-blue-700 text-white' : 'bg-slate-100'}`}>
+                <span key={d.id} className={`flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 font-bold ${d.wicket ? 'bg-bad text-white' : d.batRuns >= 6 ? 'bg-warn text-[#2b1c00]' : d.batRuns >= 4 ? 'bg-good text-white' : 'bg-tint-strong'}`}>
                   {ballLabel(d)}
                 </span>
               ))}
@@ -126,7 +126,7 @@ export default function Console({ match, innings, sides, xi }: {
             {EXTRA_LABELS.map(([key, label]) => (
               <button key={key} type="button" aria-pressed={extras[key]} disabled={blocked}
                 onClick={() => setExtras(toggleExtra(extras, key))}
-                className={`cursor-pointer rounded-lg border-2 py-2 font-semibold disabled:opacity-50 ${extras[key] ? 'border-amber-500 bg-amber-100' : 'border-slate-200'}`}>
+                className={`cursor-pointer rounded-lg border-2 py-2 font-semibold disabled:opacity-50 ${extras[key] ? 'border-amber-500 bg-warn/15' : 'border-line'}`}>
                 {label}
               </button>
             ))}
@@ -137,12 +137,12 @@ export default function Console({ match, innings, sides, xi }: {
           <div className="grid grid-cols-4 gap-2">
             {[0, 1, 2, 3, 4, 5, 6].map((n) => (
               <button key={n} type="button" disabled={blocked || (extraRuns && n === 0)} onClick={() => score(n)}
-                className="cursor-pointer rounded-lg border-2 border-slate-200 py-4 text-2xl font-semibold hover:border-emerald-600 active:bg-emerald-50 disabled:cursor-default disabled:opacity-40 lg:py-5">
+                className={`cursor-pointer rounded-lg border-2 py-4 text-2xl font-bold transition hover:-translate-y-0.5 hover:border-accent hover: active:bg-accent/15 disabled:cursor-default disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:shadow-none lg:py-5 ${n === 4 ? 'border-good/60 text-good' : n === 6 ? 'border-warn/60 text-amber-700' : 'border-line'}`}>
                 {n}
               </button>
             ))}
             <button type="button" disabled={blocked} onClick={() => setDialog('wicket')}
-              className="cursor-pointer rounded-lg bg-red-600 text-lg font-bold text-white disabled:opacity-40">
+              className="cursor-pointer rounded-lg bg-bad text-lg font-extrabold tracking-wide text-white transition hover:brightness-110 disabled:opacity-40">
               WICKET
             </button>
           </div>

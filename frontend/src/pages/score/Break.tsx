@@ -74,7 +74,7 @@ export default function Break({ match, innings, sides, xi }: { match: Match; inn
             onClick={() => save.mutate({ path: `${base}/player-of-the-match`, method: 'PUT', body: { playerId: Number(player) } })}>
             Save
           </Button>
-          {save.isSuccess && <span className="ml-3 text-emerald-700">Saved</span>}
+          {save.isSuccess && <span className="ml-3 text-accent">Saved</span>}
         </Card>
       )}
 

@@ -12,7 +12,7 @@ import {
 import { overs, type Side } from './useMatchData'
 
 const choice = (on: boolean) =>
-  `cursor-pointer rounded-lg border-2 p-2 font-semibold ${on ? 'border-emerald-700 bg-emerald-50 text-emerald-800' : 'border-slate-200'}`
+  `cursor-pointer rounded-lg border-2 p-2 font-semibold ${on ? 'border-accent bg-accent/15 text-accent' : 'border-line'}`
 
 export function WicketDialog({ innings, extras, fielders, substituteFielders = [], nextBatters, pending, error, additional, onClose, onConfirm }: {
   innings: Innings; extras: Extras; fielders: Player[]; nextBatters: Player[]; pending: boolean; error: Error | null
@@ -99,7 +99,7 @@ export function WicketDialog({ innings, extras, fielders, substituteFielders = [
       {additional && <div className="mb-3">{additional((id) => setNext(String(id)))}</div>}
       <div className="flex justify-between">
         <Button type="button" className={outline} onClick={onClose}>Cancel</Button>
-        <Button className="!bg-red-600" disabled={incomplete || pending} onClick={confirm}>Confirm wicket</Button>
+        <Button className="!bg-red-600 !text-white !shadow-none" disabled={incomplete || pending} onClick={confirm}>Confirm wicket</Button>
       </div>
     </Modal>
   )
@@ -120,7 +120,7 @@ export function BowlerDialog({ innings, match, figures, additional, onClose }: {
 
   return (
     <Modal title={innings.legalBalls ? 'Over complete' : 'Opening bowler'} onClose={onClose}>
-      <p className="mb-3 text-slate-500">Choose the bowler. Only eligible bowlers are listed.</p>
+      <p className="mb-3 text-muted">Choose the bowler. Only eligible bowlers are listed.</p>
       {(eligible.error ?? save.error) && <Alert>{(eligible.error ?? save.error)!.message}</Alert>}
       {eligible.data?.length === 0 && <Alert>No eligible bowler is left. Check the match rules and the playing XI.</Alert>}
       {eligible.data?.map((p) => {
@@ -130,7 +130,7 @@ export function BowlerDialog({ innings, match, figures, additional, onClose }: {
           <button key={p.playerId} type="button" aria-pressed={picked === p.playerId} onClick={() => setPicked(p.playerId)}
             className={`mb-2 flex w-full justify-between gap-2 text-left ${choice(picked === p.playerId)}`}>
             <span>{p.playerName}</span>
-            <span className="font-normal text-slate-500">
+            <span className="font-normal text-muted">
               {overs(f?.legalBalls ?? 0)}-{f?.runsConceded ?? 0}-{f?.wickets ?? 0}{left != null && ` · ${left} left`}
             </span>
           </button>
@@ -207,12 +207,12 @@ export function MoreActions({ match, innings, sides, nextBatters, xiDefined, onC
           <div className="grid grid-cols-2 gap-2">
             {menu.map(([label, run]) => <button key={label} type="button" className={choice(false)} disabled={save.isPending} onClick={run}>{label}</button>)}
           </div>
-          <Button type="button" className="mt-4 !bg-red-600" onClick={() => setAction('cancel')}>Cancel match</Button>
+          <Button type="button" className="mt-4 !bg-red-600 !text-white !shadow-none" onClick={() => setAction('cancel')}>Cancel match</Button>
         </>
       )}
       {action === 'bowler' && (
         <>
-          <p className="mb-3 text-slate-500">
+          <p className="mb-3 text-muted">
             For an injury or suspension: {innings.currentBowlerName} stops and someone else finishes the over.
             The part over counts towards both bowlers' limits.
           </p>
@@ -276,7 +276,7 @@ export function MoreActions({ match, innings, sides, nextBatters, xiDefined, onC
       )}
       {action === 'cancel' && (
         <>
-          <p className="mb-3 text-red-700">Cancelling a match that has started records it as no result. This cannot be undone.</p>
+          <p className="mb-3 text-bad">Cancelling a match that has started records it as no result. This cannot be undone.</p>
           <Field label="Reason (optional)" maxLength={200} value={value('reason')} onChange={set('reason')} />
           {submit('Cancel the match', false, () => post(`${base}/cancel`, { reason: value('reason') || undefined }))}
         </>

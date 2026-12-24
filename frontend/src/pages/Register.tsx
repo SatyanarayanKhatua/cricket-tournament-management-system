@@ -35,7 +35,7 @@ export default function Register() {
     return (
       <FormCard title="Waiting for approval">
         <Alert tone="success">{done}</Alert>
-        <Link to="/" className="text-emerald-700 underline">Back to home</Link>
+        <Link to="/" className="text-accent underline">Back to home</Link>
       </FormCard>
     )
   }

@@ -83,7 +83,7 @@ function AdditionalPlayerDialog({ match, side, xi, unavailableIds, bowlersOnly, 
 
   return (
     <Modal title={`Additional player for ${side.name}`} hideClose onClose={onClose}>
-      <p className="mb-3 text-slate-600">
+      <p className="mb-3 text-soft">
         Use this in an emergency when someone in the playing XI cannot continue. The new player replaces them, so the XI stays at 11
         {live ? ' and the replaced player cannot return in this match.' : '.'}
         {live && ' Players who have already batted or bowled cannot be replaced.'}
