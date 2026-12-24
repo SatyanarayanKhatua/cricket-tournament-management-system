@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSave } from '../../api/hooks'
 import type { Innings, Match, PlayingXi } from '../../api/types'
 import { Alert, Button, Card, Check, Select, outline } from '../../components/ui'
+import CancelMatchButton from './CancelMatch'
 import CommentBox from './CommentBox'
 import { useCommentaryEnabled } from './useCommentaryEnabled'
 import { Openers } from './Setup'
@@ -56,6 +57,10 @@ export default function Break({ match, innings, sides, xi }: { match: Match; inn
           )}
         </div>
       </Card>
+
+      {match.status === 'LIVE' && (
+        <div className="mb-3"><CancelMatchButton match={match} /></div>
+      )}
 
       {match.status === 'LIVE' && (
         <Card className="mb-3">

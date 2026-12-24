@@ -360,8 +360,8 @@ public class MatchService {
 
     // Abandon a scheduled or live match with no result.
     @Transactional
-    public MatchResponse cancelMatch(Long matchId, String reason) {
-        return convertToResponse(matchResultService.cancelMatch(matchId, reason));
+    public MatchResponse cancelMatch(Long matchId, String reason, String authorisedBy) {
+        return convertToResponse(matchResultService.cancelMatch(matchId, reason, authorisedBy));
     }
 
     // Convert the database entity into a response DTO
@@ -394,6 +394,7 @@ public class MatchService {
                 match.getResultSummary()
         );
 
+        response.setCancelReason(match.getCancelReason());
         response.setMaxOversPerBowler(match.getMaxOversPerBowler());
         response.setConsecutiveOverRestriction(
                 match.isConsecutiveOverRestriction());

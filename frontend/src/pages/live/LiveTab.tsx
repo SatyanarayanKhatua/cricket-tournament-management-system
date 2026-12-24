@@ -57,9 +57,27 @@ export function BallChip({ ball }: { ball: FeedBall }) {
   )
 }
 
+/** Shown where score updates appear, once a match has been abandoned, with the reason the scorer gave. */
+function AbandonedNotice({ match }: { match: Match }) {
+  if (match.status !== 'CANCELLED') return null
+  return (
+    <p role="alert" className="mt-3 rounded-lg border border-bad/30 bg-red-50 px-3 py-2 text-sm text-bad">
+      <span className="mr-2 font-extrabold uppercase">Match abandoned</span>
+      {match.cancelReason ?? 'This match has been cancelled.'}
+    </p>
+  )
+}
+
 export default function LiveTab({ match, innings }: { match: Match; innings: Innings[] }) {
   const current = currentInnings(innings)
-  if (!current) return <p className="text-muted">The match has not started yet.</p>
+  if (!current) {
+    return (
+      <>
+        <AbandonedNotice match={match} />
+        <p className="mt-3 text-muted">{match.status === 'CANCELLED' ? 'No ball was bowled.' : 'The match has not started yet.'}</p>
+      </>
+    )
+  }
   return <LiveBody key={current.id} match={match} innings={current} />
 }
 
@@ -126,6 +144,7 @@ function LiveBody({ match, innings }: { match: Match; innings: Innings }) {
         </div>
       ) : null}
 
+      <AbandonedNotice match={match} />
       {update && (
         <p className="mt-3 rounded-lg bg-warn/15 px-3 py-2 text-sm text-amber-700">
           <span className="mr-2 font-bold">Update</span>{update.text}
