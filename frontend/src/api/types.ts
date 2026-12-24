@@ -46,6 +46,8 @@ export interface Match {
   resultSummary: string | null
   /** Why the match was abandoned; null for any other match. */
   cancelReason: string | null
+  /** True once the finished match has been closed: nothing can be undone after that. */
+  resultLocked: boolean
   tossWinnerTeamId: number | null
   tossDecision: 'BAT' | 'BOWL' | null
   playerOfTheMatchId: number | null

@@ -714,6 +714,12 @@ public class BallDeliveryService {
                     "A cancelled or drawn match cannot be corrected");
         }
 
+        // Closing the match (or saving its player of the match) locks the result for good.
+        if (match.isResultLocked()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The match has been closed, so the last ball can no longer be undone");
+        }
+
         BallDelivery last = deliveryRepository
                 .findTopByInningsIdOrderByDeliveryNumberDesc(inningsId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,

@@ -255,6 +255,24 @@ public class MatchSetupService {
         }
 
         match.setPlayerOfTheMatch(player);
+        // saving the player of the match is the scorer's last step, so it closes the result
+        match.setResultLocked(true);
+        matchRepository.save(match);
+        return matchService.getMatchById(matchId);
+    }
+
+    /** Closes a finished match without choosing a player of the match: no ball can be undone afterwards. */
+    @Transactional
+    public MatchResponse finaliseResult(Long matchId) {
+
+        Match match = findMatch(matchId);
+
+        if (match.getStatus() != MatchStatus.COMPLETED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only a completed match can be closed");
+        }
+
+        match.setResultLocked(true);
         matchRepository.save(match);
         return matchService.getMatchById(matchId);
     }

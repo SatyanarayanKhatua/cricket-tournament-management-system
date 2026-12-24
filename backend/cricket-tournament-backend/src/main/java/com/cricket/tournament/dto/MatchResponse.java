@@ -29,6 +29,7 @@ public class MatchResponse {
     private String resultType;
     private String resultSummary;
     private String cancelReason;
+    private boolean resultLocked;
 
     private Integer maxOversPerBowler;
     private boolean consecutiveOverRestriction;
@@ -235,5 +236,14 @@ public class MatchResponse {
 
     public void setCancelReason(String cancelReason) {
         this.cancelReason = cancelReason;
+    }
+
+    /** True once the finished match has been closed; no ball can be undone after that. */
+    public boolean isResultLocked() {
+        return resultLocked;
+    }
+
+    public void setResultLocked(boolean resultLocked) {
+        this.resultLocked = resultLocked;
     }
 }
