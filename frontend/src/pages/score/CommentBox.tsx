@@ -20,9 +20,9 @@ export default function CommentBox({ matchId, value, onChange, attachNote = true
 
   return (
     <div className="mt-3">
-      <label htmlFor="commentary" className="mb-1 block text-xs font-semibold text-slate-600">Commentary (optional)</label>
+      <label htmlFor="commentary" className="mb-1 block text-xs font-semibold text-soft">Commentary (optional)</label>
       <div className="flex gap-2">
-        <input id="commentary" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm" maxLength={255}
+        <input id="commentary" className="min-w-0 flex-1 rounded-lg border border-line-strong px-3 py-2 text-base sm:text-sm" maxLength={255}
           spellCheck autoCorrect="on" autoCapitalize="sentences"
           value={value} onChange={(e) => onChange(e.target.value)}
           onBlur={() => onChange(autoCorrect(value))}
@@ -33,7 +33,7 @@ export default function CommentBox({ matchId, value, onChange, attachNote = true
         </Button>
       </div>
       {post.error && <Alert>{post.error.message}</Alert>}
-      <span className="mt-1 block text-xs text-slate-500">
+      <span className="mt-1 block text-xs text-muted">
         {attachNote
           ? 'Send shows it to viewers right now. Text left in the box is saved with the next ball you score.'
           : 'Send shows it to viewers right now.'}

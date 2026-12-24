@@ -1,5 +1,567 @@
 @import "tailwindcss";
 
-body {
-  @apply bg-slate-100 text-sm text-slate-900;
+/* ===== Pitch & Turf theme =====
+   Bright daylight on mowed-grass stripes. Components use these named colours (text-ink,
+   bg-surface, border-line, text-accent ...) so the whole app can be re-themed from this one place. */
+@theme {
+  --color-ink: #10281a;
+  --color-soft: #3d5a48;
+  --color-muted: #5d7566;
+  --color-line: #dbe9dd;
+  --color-line-strong: #bcd3c0;
+  --color-surface: #ffffff;
+  --color-panel: #ffffff;
+  --color-tint: #eef7ef;
+  --color-tint-strong: #e0f0e3;
+  --color-deep: #14532d;
+  --color-accent: #2b8a3e;
+  --color-grass: #2f9e44;
+  --color-good: #2f9e44;
+  --color-warn: #f59f00;
+  --color-bad: #b91c1c;
+  --color-sky: #d0ebff;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply text-sm text-ink;
+    min-height: 100vh;
+    font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(#e9f6ee 0, #f6fbf2 320px) fixed, #f6fbf2;
+  }
+  input,
+  select,
+  textarea {
+    background-color: #fff;
+    color: inherit;
+  }
+  ::placeholder {
+    color: #8aa192;
+  }
+}
+
+/* the bat in the logo taps the ball now and then */
+.bat-logo {
+  position: relative;
+  display: inline-block;
+  width: 12px;
+  height: 30px;
+  transform: rotate(28deg);
+  animation: bat-tap 3.2s ease-in-out infinite;
+}
+.bat-logo::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 21px;
+  border-radius: 5px 5px 3px 3px;
+  background: linear-gradient(90deg, #e8c88a, #c79a54);
+}
+.bat-logo::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 20px;
+  width: 4px;
+  height: 11px;
+  border-radius: 2px;
+  background: #222;
+}
+@keyframes bat-tap {
+  0%, 60%, 100% { transform: rotate(28deg); }
+  70% { transform: rotate(-16deg); }
+  80% { transform: rotate(34deg); }
+}
+
+/* the red leather ball used as a progress marker. It lives in the components layer so that
+   utility classes (absolute, size-4 ...) can still reposition and resize it. */
+@layer components {
+  .mini-ball {
+    position: relative;
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 28%, #ff8585, #b91c1c 60%, #5a0a10);
+    box-shadow: 0 3px 6px rgb(0 0 0 / 0.25);
+    animation: spin 2.4s linear infinite;
+  }
+  .mini-ball::after {
+    content: '';
+    position: absolute;
+    inset: 18% 40%;
+    border-left: 2px dashed #f5deb3;
+    border-right: 2px dashed #f5deb3;
+    border-radius: 50%;
+  }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* the live badge */
+.live-dot {
+  animation: blink 1s infinite;
+}
+@keyframes blink {
+  50% { opacity: 0.2; }
+}
+
+/* a score that just changed */
+.bump {
+  animation: bump 0.55s;
+}
+@keyframes bump {
+  40% { transform: scale(1.15); color: var(--color-grass); }
+}
+
+/* ball chips land on the pitch; feed rows flip in; cards rise */
+.chip-pop {
+  animation: chip-land 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+@keyframes chip-land {
+  from { transform: translateY(-34px) scale(0.4); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.feed-in {
+  animation: feed-flip 0.5s both;
+  transform-origin: top;
+}
+@keyframes feed-flip {
+  from { opacity: 0; transform: rotateX(-70deg); }
+  to { opacity: 1; transform: none; }
+}
+.rise-in {
+  animation: rise-in 0.6s both;
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ===== the delivery scene on the home page: bowl, bat swing, CRACK, repeat ===== */
+.scene {
+  container-type: inline-size;
+  position: relative;
+  height: 250px;
+  overflow: hidden;
+  border-radius: 26px;
+  box-shadow: 0 14px 34px rgb(20 83 45 / 0.25);
+  background:
+    linear-gradient(180deg, var(--color-sky) 0 40%, transparent 40%),
+    repeating-linear-gradient(90deg, #2f9e44 0 7cqw, #37b24d 7cqw 14cqw);
+}
+.scene::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40%;
+  height: 14px;
+  background: linear-gradient(#1f7a35, transparent);
+}
+.scene-cloud {
+  position: absolute;
+  top: 22px;
+  width: 90px;
+  height: 26px;
+  border-radius: 30px;
+  background: #fff;
+  opacity: 0.9;
+  box-shadow: 30px -10px 0 4px #fff, 60px 2px 0 0 #fff;
+  animation: drift 38s linear infinite;
+}
+.scene-cloud-b {
+  top: 50px;
+  animation-duration: 55s;
+  animation-delay: -20s;
+  transform: scale(0.7);
+}
+@keyframes drift {
+  from { left: -160px; }
+  to { left: 105%; }
+}
+.scene-pitch {
+  position: absolute;
+  left: 10cqw;
+  width: 72cqw;
+  bottom: 34px;
+  height: 62px;
+  background: linear-gradient(#d8b878, #c9a566);
+  border-radius: 6px;
+  transform: perspective(420px) rotateX(48deg);
+  transform-origin: bottom;
+  box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.55);
+}
+.scene-pitch::before,
+.scene-pitch::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: rgb(255 255 255 / 0.8);
+}
+.scene-pitch::before { left: 9%; }
+.scene-pitch::after { right: 9%; }
+.scene-stump {
+  position: absolute;
+  bottom: 58px;
+  display: flex;
+  gap: 3px;
+  z-index: 2;
+}
+.scene-stump u {
+  display: block;
+  width: 5px;
+  height: 38px;
+  border-radius: 2px;
+  background: linear-gradient(#fff6d2, #d9b45f);
+}
+.scene-stump-l { left: calc(10cqw + 6px); }
+.scene-stump-r { left: calc(82cqw - 22px); }
+.scene-bat {
+  position: absolute;
+  left: calc(80cqw - 70px);
+  bottom: 54px;
+  width: 14px;
+  height: 62px;
+  z-index: 4;
+  transform-origin: 50% 100%;
+  transform: rotate(-80deg);
+  animation: scene-swing 5s infinite;
+}
+.scene-bat::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 18px 0;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(90deg, #f0d49c, #c99a52);
+}
+.scene-bat::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  bottom: 0;
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: #222;
+}
+@keyframes scene-swing {
+  0%, 50% { transform: rotate(-80deg); }
+  57% { transform: rotate(25deg); }
+  70% { transform: rotate(38deg); }
+  100% { transform: rotate(-80deg); }
+}
+.scene-ball {
+  position: absolute;
+  left: 12cqw;
+  bottom: 112px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  z-index: 5;
+  background: radial-gradient(circle at 30% 28%, #ff8585, #b91c1c 60%, #5a0a10);
+  box-shadow: 0 5px 8px rgb(0 0 0 / 0.25);
+  animation: scene-ball 5s infinite;
+}
+.scene-ball::after {
+  content: '';
+  position: absolute;
+  inset: 18% 40%;
+  border-left: 2px dashed #f5deb3;
+  border-right: 2px dashed #f5deb3;
+  border-radius: 50%;
+}
+@keyframes scene-ball {
+  0% { transform: translate(0, 0); animation-timing-function: cubic-bezier(0.45, 0, 0.9, 0.6); }
+  26% { transform: translate(30cqw, 52px); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  52% { transform: translate(56cqw, 38px); }
+  56% { transform: translate(58cqw, 34px); animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1); }
+  100% { transform: translate(104cqw, -190px) scale(0.35); opacity: 0; }
+}
+.scene-crack {
+  position: absolute;
+  left: calc(80cqw - 78px);
+  bottom: 118px;
+  z-index: 6;
+  font-weight: 900;
+  font-size: 22px;
+  color: var(--color-warn);
+  letter-spacing: 2px;
+  opacity: 0;
+  text-shadow: 0 2px 0 #7a4b00;
+  animation: scene-crack 5s infinite;
+}
+@keyframes scene-crack {
+  0%, 55% { opacity: 0; transform: scale(0.4) rotate(-10deg); }
+  58% { opacity: 1; transform: scale(1.25) rotate(4deg); }
+  68% { opacity: 1; transform: scale(1); }
+  76%, 100% { opacity: 0; }
+}
+.scene-shadow {
+  position: absolute;
+  left: 12cqw;
+  bottom: 64px;
+  width: 20px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.25);
+  animation: scene-shadow 5s infinite;
+}
+@keyframes scene-shadow {
+  0% { transform: translateX(0); opacity: 0; }
+  8% { opacity: 0.35; }
+  26% { transform: translateX(30cqw); }
+  52% { transform: translateX(56cqw); }
+  56%, 100% { transform: translateX(58cqw); opacity: 0; }
+}
+
+/* ===== ground-level effects for viewers: FOUR, SIX, WICKET ===== */
+.fx-roll {
+  position: absolute;
+  left: -60px;
+  bottom: 16vh;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 28%, #ff8585, #b91c1c 60%, #5a0a10);
+  box-shadow: 0 8px 10px rgb(0 0 0 / 0.25);
+  animation: fx-roll 1.4s cubic-bezier(0.2, 0.5, 0.4, 1) both;
+}
+.fx-roll::after {
+  content: '';
+  position: absolute;
+  inset: 18% 40%;
+  border-left: 3px dashed #f5deb3;
+  border-right: 3px dashed #f5deb3;
+  border-radius: 50%;
+}
+@keyframes fx-roll {
+  from { transform: translateX(0) rotate(0); }
+  to { transform: translateX(calc(100vw + 100px)) rotate(1440deg); }
+}
+.fx-trail {
+  position: absolute;
+  left: 0;
+  bottom: calc(16vh + 15px);
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.95));
+  animation: fx-trail 1.4s cubic-bezier(0.2, 0.5, 0.4, 1) both;
+}
+@keyframes fx-trail {
+  from { width: 0; }
+  to { width: 100vw; opacity: 0; }
+}
+.fx-rope {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(16vh - 6px);
+  height: 5px;
+  background: repeating-linear-gradient(90deg, #fff 0 22px, #d9480f 22px 44px);
+  animation: fx-rope 1.6s both;
+}
+@keyframes fx-rope {
+  0% { opacity: 0; transform: scaleX(0.2); }
+  20% { opacity: 1; transform: none; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-flag {
+  position: absolute;
+  right: 8vw;
+  bottom: calc(16vh + 4px);
+  width: 120px;
+  height: 74px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 900;
+  font-size: 42px;
+  background: var(--color-deep);
+  clip-path: polygon(0 0, 100% 12%, 100% 88%, 0 100%);
+  transform-origin: left bottom;
+  animation: fx-flag 1.6s 0.5s both;
+}
+@keyframes fx-flag {
+  0% { transform: scaleX(0); }
+  20% { transform: scaleX(1.1) skewY(-6deg); }
+  35% { transform: skewY(5deg); }
+  55% { transform: skewY(-4deg); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: skewY(0); }
+}
+.fx-head {
+  position: absolute;
+  bottom: -14px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  animation: fx-wave 1.5s both;
+}
+@keyframes fx-wave {
+  0% { transform: translateY(60px); }
+  40% { transform: translateY(-70px); }
+  70% { transform: translateY(-30px); }
+  100% { transform: translateY(80px); }
+}
+.fx-arc {
+  position: absolute;
+  left: 10vw;
+  bottom: 22vh;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 28%, #ff8585, #b91c1c 60%, #5a0a10);
+  box-shadow: 0 8px 12px rgb(0 0 0 / 0.25);
+  animation: fx-arc 1.6s cubic-bezier(0.25, 0.6, 0.3, 1) both;
+}
+@keyframes fx-arc {
+  0% { transform: translate(0, 0); }
+  55% { transform: translate(52vw, -58vh) scale(0.75); }
+  100% { transform: translate(95vw, -20vh) scale(0.3); opacity: 0; }
+}
+.fx-board {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translateX(-50%);
+  padding: 6px 40px;
+  font-size: min(20vw, 170px);
+  font-weight: 900;
+  color: #fff;
+  background: var(--color-deep);
+  border: 6px solid #fff;
+  border-radius: 18px;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.4);
+  letter-spacing: 6px;
+  animation: fx-board 1.7s both;
+}
+@keyframes fx-board {
+  0% { transform: translate(-50%, -120%) rotate(-8deg); opacity: 0; }
+  25% { transform: translate(-50%, 0) rotate(3deg); opacity: 1; }
+  35% { transform: translate(-50%, -8px) rotate(-2deg); }
+  75% { opacity: 1; }
+  100% { transform: translate(-50%, -30px); opacity: 0; }
+}
+.fx-stumps {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  display: flex;
+  gap: 12px;
+  transform: translate(-50%, -50%) scale(1.5);
+}
+.fx-stumps u {
+  display: block;
+  width: 12px;
+  height: 120px;
+  border-radius: 6px;
+  background: linear-gradient(#fff6d2, #d9b45f);
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.08);
+}
+.fx-stumps u:nth-child(1) { animation: fx-k1 1.6s both; }
+.fx-stumps u:nth-child(2) { animation: fx-k2 1.6s both; }
+.fx-stumps u:nth-child(3) { animation: fx-k3 1.6s both; }
+@keyframes fx-k1 {
+  20% { transform: none; }
+  100% { transform: translate(-190px, 90px) rotate(-85deg); opacity: 0; }
+}
+@keyframes fx-k2 {
+  20% { transform: none; }
+  100% { transform: translate(10px, -170px) rotate(45deg); opacity: 0; }
+}
+@keyframes fx-k3 {
+  20% { transform: none; }
+  100% { transform: translate(200px, 100px) rotate(90deg); opacity: 0; }
+}
+.fx-bail {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 34px;
+  height: 7px;
+  border-radius: 4px;
+  background: #ffe9a8;
+  margin: -120px 0 0 -40px;
+  animation: fx-bail1 1.5s both;
+}
+.fx-bail-b {
+  margin-left: 6px;
+  animation-name: fx-bail2;
+}
+@keyframes fx-bail1 {
+  to { transform: translate(-160px, -120px) rotate(-640deg); opacity: 0; }
+}
+@keyframes fx-bail2 {
+  to { transform: translate(170px, -150px) rotate(640deg); opacity: 0; }
+}
+.fx-bubble {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  padding: 12px 30px;
+  font-size: min(12vw, 96px);
+  font-weight: 900;
+  color: var(--color-bad);
+  background: #fff;
+  border: 5px solid var(--color-bad);
+  border-radius: 60px;
+  transform: translateX(-50%);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.3);
+  white-space: nowrap;
+  animation: fx-bubble 1.8s both;
+}
+.fx-bubble::after {
+  content: '';
+  position: absolute;
+  left: 46%;
+  bottom: -24px;
+  border: 14px solid transparent;
+  border-top: 20px solid var(--color-bad);
+}
+@keyframes fx-bubble {
+  0% { transform: translateX(-50%) scale(0.1); }
+  18% { transform: translateX(-50%) scale(1.15) rotate(-3deg); }
+  28% { transform: translateX(-50%) scale(1) rotate(2deg); }
+  80% { opacity: 1; }
+  100% { transform: translateX(-50%) translateY(-30px); opacity: 0; }
+}
+
+/* Manhattan bars grow up from the base, the worm line draws itself */
+.chart-bar {
+  transform-origin: bottom;
+  transform-box: fill-box;
+  animation: grow 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.chart-worm {
+  stroke-dasharray: 1200;
+  stroke-dashoffset: 1200;
+  animation: draw 2.2s 0.3s forwards;
+}
+@keyframes draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* people who ask their device for less motion get a still page */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+  }
 }

@@ -42,7 +42,7 @@ function League({ tournament }: { tournament: Tournament }) {
 
   return (
     <Panel title="Round-robin fixtures">
-      <p className="mb-3 text-slate-500">Creates every pairing. This works once, while the tournament has no matches.</p>
+      <p className="mb-3 text-muted">Creates every pairing. This works once, while the tournament has no matches.</p>
       <form onSubmit={submit} noValidate>
         {save.error && <Alert>{save.error.message}</Alert>}
         {created > 0 && (
@@ -106,12 +106,12 @@ function Playoffs({ tournament }: { tournament: Tournament }) {
   return (
     <Panel title="Playoffs">
       {!tournament.playoffsEnabled ? (
-        <p className="text-slate-500">
+        <p className="text-muted">
           Playoffs are turned off for this tournament. You can enable them on the <Link className="underline" to="/manage/tournaments">Tournaments</Link> tab.
         </p>
       ) : (
         <>
-          <p className="mb-3 text-slate-500">
+          <p className="mb-3 text-muted">
             Seeded from the standings once every league match has finished. Run it again after the semi-finals to create the final.
           </p>
           <Table heads={['Seed', 'Team', 'Points']} rows={standings.data?.length ?? 0} empty="No teams yet.">
@@ -120,7 +120,7 @@ function Playoffs({ tournament }: { tournament: Tournament }) {
           <form onSubmit={submit} noValidate className="mt-3">
             {!semisDrawn && suggested.length > 0 && (
               <fieldset className="mb-3">
-                <legend className="mb-1 text-xs font-semibold text-slate-600">Who plays whom</legend>
+                <legend className="mb-1 text-xs font-semibold text-soft">Who plays whom</legend>
                 <div className="mb-2 flex flex-wrap gap-4">
                   <label className="flex items-center gap-2">
                     <input type="radio" name="mode" checked={!manual} onChange={() => setManual(false)} />

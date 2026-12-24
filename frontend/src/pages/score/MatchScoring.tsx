@@ -10,7 +10,7 @@ import { useMatch, useSides } from './useMatchData'
 function Stage({ match, innings, xi }: { match: Match; innings: Innings[]; xi: PlayingXi }) {
   const { sides, error } = useSides(match, xi)
   if (error) return <Alert>{error.message}</Alert>
-  if (!sides) return <p className="text-slate-500">Loading…</p>
+  if (!sides) return <p className="text-muted">Loading…</p>
 
   const ordered = [...innings].sort((a, b) => a.inningsNumber - b.inningsNumber)
   const live = ordered.find((i) => i.status === 'IN_PROGRESS')
@@ -35,11 +35,11 @@ export default function MatchScoring() {
   return (
     <>
       <div className="mb-3">
-        <Link to="/score" className="text-emerald-700 underline">← All matches</Link>
+        <Link to="/score" className="text-accent underline">← All matches</Link>
         {match.data && (
           <>
             <h1 className="text-xl font-bold lg:text-2xl">{match.data.team1Name} v {match.data.team2Name}</h1>
-            <p className="text-slate-500">
+            <p className="text-muted">
               {match.data.matchName} · {match.data.format}
               {match.data.currentDay ? ` · Day ${match.data.currentDay}, session ${match.data.currentSession}` : ''}
             </p>
@@ -49,7 +49,7 @@ export default function MatchScoring() {
       {error && <Alert>{error.message}</Alert>}
       {match.data && innings.data && xi.data
         ? <Stage key={id} match={match.data} innings={innings.data} xi={xi.data} />
-        : !error && <p className="text-slate-500">Loading…</p>}
+        : !error && <p className="text-muted">Loading…</p>}
     </>
   )
 }
