@@ -7,6 +7,7 @@ import { Alert, Button, Card, Check, outline } from '../../components/ui'
 import { autoCorrect } from './spelling'
 import { ballLabel, lastOver, noExtras, runFields, toggleExtra, wicketBody, type Extras } from './delivery'
 import { AdditionalPlayerButton } from './AdditionalPlayer'
+import CancelMatchButton from './CancelMatch'
 import CommentBox from './CommentBox'
 import OverCommentDialog from './OverCommentDialog'
 import { useCommentaryEnabled } from './useCommentaryEnabled'
@@ -158,6 +159,7 @@ export default function Console({ match, innings, sides, xi }: {
             </Button>
             <Button type="button" className={outline} disabled={busy} onClick={() => setDialog('more')}>More actions</Button>
           </div>
+          <div className="mt-3"><CancelMatchButton match={match} /></div>
         </Card>
       </div>
 

@@ -167,7 +167,7 @@ export default function MatchPage() {
         </span>
         {m.status === 'LIVE' && !connected && <span className="ml-2 text-xs text-muted">reconnecting…</span>}
       </p>
-      {m.resultSummary && <p className="mt-2 text-lg font-semibold text-accent">{m.resultSummary}</p>}
+      {m.resultSummary && <p className={`mt-2 text-lg font-semibold ${m.status === 'CANCELLED' ? 'text-bad' : 'text-accent'}`}>{m.resultSummary}</p>}
       {tossWinner && <p className="text-soft">{tossWinner} won the toss and chose to {m.tossDecision?.toLowerCase()}.</p>}
 
       <div className="mt-4 flex flex-wrap gap-1.5">

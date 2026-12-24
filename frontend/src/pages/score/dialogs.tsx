@@ -147,7 +147,7 @@ export function BowlerDialog({ innings, match, figures, additional, onClose }: {
   )
 }
 
-type Action = 'bowler' | 'retire' | 'substitute' | 'overs' | 'target' | 'cancel'
+type Action = 'bowler' | 'retire' | 'substitute' | 'overs' | 'target'
 
 export function MoreActions({ match, innings, sides, nextBatters, xiDefined, onClose }: {
   match: Match; innings: Innings; sides: readonly [Side, Side]; nextBatters: Player[]; xiDefined: boolean; onClose: () => void
@@ -207,7 +207,6 @@ export function MoreActions({ match, innings, sides, nextBatters, xiDefined, onC
           <div className="grid grid-cols-2 gap-2">
             {menu.map(([label, run]) => <button key={label} type="button" className={choice(false)} disabled={save.isPending} onClick={run}>{label}</button>)}
           </div>
-          <Button type="button" className="mt-4 !bg-red-600 !text-white !shadow-none" onClick={() => setAction('cancel')}>Cancel match</Button>
         </>
       )}
       {action === 'bowler' && (
@@ -272,13 +271,6 @@ export function MoreActions({ match, innings, sides, nextBatters, xiDefined, onC
         <>
           <Field label="Target set by the umpires" type="number" min={1} value={value('target')} onChange={set('target')} />
           {submit('Set target', !(Number(value('target')) > 0), () => post(`${base}/revised-target`, { target: Number(value('target')) }, 'PATCH'))}
-        </>
-      )}
-      {action === 'cancel' && (
-        <>
-          <p className="mb-3 text-bad">Cancelling a match that has started records it as no result. This cannot be undone.</p>
-          <Field label="Reason (optional)" maxLength={200} value={value('reason')} onChange={set('reason')} />
-          {submit('Cancel the match', false, () => post(`${base}/cancel`, { reason: value('reason') || undefined }))}
         </>
       )}
     </Modal>

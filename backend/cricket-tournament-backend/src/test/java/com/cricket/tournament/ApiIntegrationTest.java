@@ -154,6 +154,51 @@ class ApiIntegrationTest {
         return ids;
     }
 
+    /** The cancel request: a reason plus the test administrator's user ID and password. */
+    private static String cancelBody(String reason) {
+        return "{\"reason\":\"" + reason + "\",\"adminUsername\":\"testadmin\",\"adminPassword\":\"testadmin-pass\"}";
+    }
+
+    @Test
+    void abandoningAMatchNeedsAReasonAndAnAdministratorsCredentials() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Ab1");
+        long tb = createTeam(tid, "Ab2");
+        createPlayers(ta, "AA");
+        createPlayers(tb, "AB");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 5);
+        String url = "/api/matches/" + match + "/cancel";
+        String creds = ",\"adminUsername\":\"%s\",\"adminPassword\":\"%s\"}";
+
+        // a reason and both credentials are required
+        send(post(url), "{\"adminUsername\":\"testadmin\",\"adminPassword\":\"testadmin-pass\"}").andExpect(status().isBadRequest());
+        send(post(url), "{\"reason\":\"Rain\"}").andExpect(status().isBadRequest());
+        send(post(url), "{\"reason\":\"Rain\",\"adminUsername\":\"testadmin\"}").andExpect(status().isBadRequest());
+
+        // wrong credentials are refused with 403 (not 401, so the logged-in session stays valid)
+        send(post(url), ("{\"reason\":\"Rain\"" + creds).formatted("nobody", "whatever")).andExpect(status().isForbidden());
+        send(post(url), ("{\"reason\":\"Rain\"" + creds).formatted("testadmin", "wrong-password")).andExpect(status().isForbidden());
+
+        // a scorer's own, correct credentials are not enough: it has to be an administrator
+        String scorer = "cancelscorer" + SEQ.incrementAndGet();
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + scorer + "\",\"password\":\"password123\"}")).andExpect(status().isCreated());
+        long scorerId = num(JsonPath.read(mvc.perform(get("/api/admin/users").header("Authorization", adminAuth()))
+                .andReturn().getResponse().getContentAsString(), "$[?(@.username=='" + scorer + "')].id"));
+        send(patch("/api/admin/users/" + scorerId), "{\"status\":\"ACTIVE\"}").andExpect(status().isOk());
+        send(post(url), ("{\"reason\":\"Rain\"" + creds).formatted(scorer, "password123")).andExpect(status().isForbidden());
+
+        // none of the failed attempts cancelled the match
+        mvc.perform(get("/api/matches/" + match)).andExpect(jsonPath("$.status").value("SCHEDULED"))
+                .andExpect(jsonPath("$.cancelReason").doesNotExist());
+
+        // the right administrator credentials cancel it, and the reason is public
+        send(post(url), cancelBody("Heavy rain, pitch unplayable")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelReason").value("Heavy rain, pitch unplayable"));
+        mvc.perform(get("/api/matches/" + match)).andExpect(jsonPath("$.cancelReason").value("Heavy rain, pitch unplayable"));
+    }
+
     private long createMatch(long tid, long t1, long t2, String format, Integer overs)
             throws Exception {
         String body = """
@@ -334,7 +379,7 @@ class ApiIntegrationTest {
             teams.add(createTeam(tid, name));
         }
         long league = createMatch(tid, teams.get(0), teams.get(1), "T20", 2);
-        send(post("/api/matches/" + league + "/cancel"), null).andExpect(status().isOk());
+        send(post("/api/matches/" + league + "/cancel"), cancelBody("Rain")).andExpect(status().isOk());
 
         String url = "/api/tournaments/" + tid + "/playoffs";
         String body = """
@@ -798,10 +843,11 @@ class ApiIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         // cancelling a live match ends the innings and records a no-result
-        send(post("/api/matches/" + match + "/cancel"), "{\"reason\":\"Rain\"}")
+        send(post("/api/matches/" + match + "/cancel"), cancelBody("Rain"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.resultSummary").value("Match cancelled: Rain"))
+                .andExpect(jsonPath("$.cancelReason").value("Rain"))
                 .andExpect(jsonPath("$.winnerTeamId").doesNotExist());
         mvc.perform(get("/api/matches/" + match + "/innings/" + in1))
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
@@ -812,17 +858,18 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.matchesWon").value(0));
 
         // nothing further can happen on a cancelled match
-        send(post("/api/matches/" + match + "/cancel"), null).andExpect(status().isConflict());
+        send(post("/api/matches/" + match + "/cancel"), cancelBody("Rain")).andExpect(status().isConflict());
         send(post("/api/matches/" + match + "/innings"), """
                 {"inningsNumber":2,"battingTeamId":%d,"bowlingTeamId":%d,
                  "strikerId":%d,"nonStrikerId":%d}""".formatted(tb, ta, b.get(5), b.get(6)))
                 .andExpect(status().isConflict());
         ball(in1, a.get(5), a.get(6), b.get(1), "").andExpect(status().isConflict());
 
-        // a scheduled match can be cancelled without a reason
+        // a scheduled match can be cancelled too, but always with a reason
         long m2 = createMatch(tid, ta, tb, "CUSTOM", 5);
-        send(post("/api/matches/" + m2 + "/cancel"), null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.resultSummary").value("Match cancelled"));
+        send(post("/api/matches/" + m2 + "/cancel"), cancelBody("")).andExpect(status().isBadRequest());
+        send(post("/api/matches/" + m2 + "/cancel"), cancelBody("Washed out")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultSummary").value("Match cancelled: Washed out"));
     }
 
     @Test
@@ -840,7 +887,7 @@ class ApiIntegrationTest {
         List<Long> b = createPlayers(tb, "M");
         startInnings(match, 1, ta, tb, a.get(5), a.get(6));
         mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("ONGOING"));
-        send(post("/api/matches/" + match + "/cancel"), null).andExpect(status().isOk());
+        send(post("/api/matches/" + match + "/cancel"), cancelBody("Rain")).andExpect(status().isOk());
         mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("COMPLETED"));
     }
 
@@ -1145,7 +1192,7 @@ class ApiIntegrationTest {
                 .andExpect(status().isConflict());
         mvc.perform(delete("/api/players/" + b.get(5)).header("Authorization", adminAuth()))
                 .andExpect(status().isConflict());
-        send(post("/api/matches/" + match + "/cancel"), null).andExpect(status().isOk());
+        send(post("/api/matches/" + match + "/cancel"), cancelBody("Rain")).andExpect(status().isOk());
         mvc.perform(delete("/api/matches/" + match).header("Authorization", adminAuth()))
                 .andExpect(status().isConflict()); // it was played before being cancelled
 
@@ -1501,7 +1548,7 @@ class ApiIntegrationTest {
         // abandon the whole league (no points), then draw the semi-finals from the table
         for (int i = 0; i < 6; i++) {
             long m = ((Number) JsonPath.read(res, "$[" + i + "].id")).longValue();
-            send(post("/api/matches/" + m + "/cancel"), null).andExpect(status().isOk());
+            send(post("/api/matches/" + m + "/cancel"), cancelBody("Rain")).andExpect(status().isOk());
         }
         mvc.perform(get("/api/tournaments/" + tid)).andExpect(jsonPath("$.status").value("ONGOING"));
         String semis = send(post("/api/tournaments/" + tid + "/playoffs"), po)

@@ -18,9 +18,12 @@ import jakarta.validation.Valid;
 public class MatchController {
 
     private final MatchService matchService;
+    private final com.cricket.tournament.security.AdminVerificationService adminVerification;
 
-    public MatchController(MatchService matchService) {
+    public MatchController(MatchService matchService,
+            com.cricket.tournament.security.AdminVerificationService adminVerification) {
         this.matchService = matchService;
+        this.adminVerification = adminVerification;
     }
 
     // Schedule a match under a tournament
@@ -112,12 +115,16 @@ public class MatchController {
         return matchService.enforceFollowOn(matchId);
     }
 
-    // Abandon a scheduled or live match (rain, forfeit, etc.)
+    // Abandon a scheduled or live match (rain, forfeit, etc.). A scorer may start it, but it needs a
+    // reason and the user ID and password of an administrator.
     @PostMapping("/matches/{matchId}/cancel")
     public MatchResponse cancelMatch(
             @PathVariable Long matchId,
-            @Valid @RequestBody(required = false) com.cricket.tournament.dto.CancelMatchRequest request) {
-        return matchService.cancelMatch(matchId, request == null ? null : request.getReason());
+            @Valid @RequestBody com.cricket.tournament.dto.CancelMatchRequest request,
+            jakarta.servlet.http.HttpServletRequest http) {
+        String admin = adminVerification.verify(
+                request.getAdminUsername(), request.getAdminPassword(), http.getRemoteAddr());
+        return matchService.cancelMatch(matchId, request.getReason(), admin);
     }
 
     // End a Test match as a draw (time ran out).

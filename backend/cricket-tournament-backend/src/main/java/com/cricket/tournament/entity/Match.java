@@ -73,6 +73,13 @@ public class Match {
     @Column(name = "result_summary", length = 255)
     private String resultSummary;
 
+    // Set when a match is abandoned: why, and the administrator who authorised it
+    @Column(name = "cancel_reason", length = 200)
+    private String cancelReason;
+
+    @Column(name = "cancelled_by", length = 50)
+    private String cancelledBy;
+
     // FR-21: configurable rules, locked once the match leaves SCHEDULED
     @Column(name = "max_overs_per_bowler")
     private Integer maxOversPerBowler;
@@ -299,4 +306,9 @@ public class Match {
     public void setResultSummary(String resultSummary) {
         this.resultSummary = resultSummary;
     }
+
+    public String getCancelReason() { return cancelReason; }
+    public void setCancelReason(String cancelReason) { this.cancelReason = cancelReason; }
+    public String getCancelledBy() { return cancelledBy; }
+    public void setCancelledBy(String cancelledBy) { this.cancelledBy = cancelledBy; }
 }

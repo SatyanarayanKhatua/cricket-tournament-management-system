@@ -6,6 +6,7 @@ import { useSave } from '../../api/hooks'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Card, Select, outline } from '../../components/ui'
 import { AdditionalPlayerButton } from './AdditionalPlayer'
+import CancelMatchButton from './CancelMatch'
 import type { Side } from './useMatchData'
 
 type Sides = readonly [Side, Side]
@@ -178,6 +179,7 @@ export default function Setup({ match, sides, xi }: { match: Match; sides: Sides
       {step === 0 && <Toss match={match} onDone={() => setStep(1)} />}
       {step === 1 && <ElevenPicker match={match} sides={sides} xi={xi} onBack={() => setStep(0)} onDone={() => setStep(2)} />}
       {step === 2 && <Openers match={match} sides={sides} xi={xi} inningsNumber={1} batting={battingFirst} onBack={() => setStep(1)} />}
+      <div className="mx-auto mt-4 max-w-xl"><CancelMatchButton match={match} /></div>
     </>
   )
 }

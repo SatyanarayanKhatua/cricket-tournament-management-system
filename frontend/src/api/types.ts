@@ -42,6 +42,8 @@ export interface Match {
   currentDay: number | null
   currentSession: number | null
   resultSummary: string | null
+  /** Why the match was abandoned; null for any other match. */
+  cancelReason: string | null
   tossWinnerTeamId: number | null
   tossDecision: 'BAT' | 'BOWL' | null
   playerOfTheMatchId: number | null

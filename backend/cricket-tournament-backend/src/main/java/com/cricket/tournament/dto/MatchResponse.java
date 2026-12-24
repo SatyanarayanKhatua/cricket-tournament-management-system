@@ -28,6 +28,7 @@ public class MatchResponse {
     private String winnerTeamName;
     private String resultType;
     private String resultSummary;
+    private String cancelReason;
 
     private Integer maxOversPerBowler;
     private boolean consecutiveOverRestriction;
@@ -225,5 +226,14 @@ public class MatchResponse {
 
     public String getResultSummary() {
         return resultSummary;
+    }
+
+    /** Why the match was abandoned; null for any other match. */
+    public String getCancelReason() {
+        return cancelReason;
+    }
+
+    public void setCancelReason(String cancelReason) {
+        this.cancelReason = cancelReason;
     }
 }

@@ -316,7 +316,7 @@ public class MatchResultService {
 
     /** Abandons a scheduled or live match with no result (e.g. rain, forfeit). */
     @Transactional
-    public Match cancelMatch(Long matchId, String reason) {
+    public Match cancelMatch(Long matchId, String reason, String authorisedBy) {
 
         Match match = findMatch(matchId);
 
@@ -342,6 +342,8 @@ public class MatchResultService {
         match.setResultSummary(reason == null || reason.isBlank()
                 ? "Match cancelled"
                 : "Match cancelled: " + reason.trim());
+        match.setCancelReason(reason == null || reason.isBlank() ? null : reason.trim());
+        match.setCancelledBy(authorisedBy);
 
         matchRepository.save(match);
         // A match cancelled after play began counts as a no-result.
