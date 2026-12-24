@@ -6,7 +6,7 @@ export interface Pair {
 }
 
 /** The system's recommendation, the same seeding the backend uses: 1st v 4th and 2nd v 3rd. */
-export function suggestedPairs(table: Standing[]): Pair[] {
+export function suggestedPairs(table: Pick<Standing, 'position' | 'teamId'>[]): Pair[] {
   const pair = (a: number, b: number) => ({ team1Id: table[a].teamId, team2Id: table[b].teamId })
   if (table.length >= 4) return [pair(0, 3), pair(1, 2)]
   return table.length >= 2 ? [pair(0, 1)] : []
