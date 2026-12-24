@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useComments } from '../../api/useComments'
 import type { Innings } from '../../api/types'
 import { Alert, Card } from '../../components/ui'
@@ -40,7 +40,10 @@ function InningsCommentary({ innings, matchId }: { innings: Innings; matchId: nu
                   <span className="mr-2 font-bold">Update</span>{item.comment.text}
                 </li>
               ) : (
-                <li key={item.ball.id} className="flex items-start gap-3">
+                <Fragment key={item.ball.id}>
+                {/* newest first: the over summary happens after the last ball, so it sits above it */}
+                {item.ball.overNote && <li className="rounded-lg bg-tint-strong px-3 py-1.5 text-sm font-bold text-deep">{item.ball.overNote}</li>}
+                <li className="flex items-start gap-3">
                   <span className="w-9 shrink-0 pt-1 font-mono text-sm text-muted">{item.ball.label}</span>
                   <BallChip ball={item.ball} />
                   <span className="pt-1 text-sm">
@@ -48,6 +51,7 @@ function InningsCommentary({ innings, matchId }: { innings: Innings; matchId: nu
                     {item.ball.note && <span className="mt-0.5 block font-semibold text-accent">{item.ball.note}</span>}
                   </span>
                 </li>
+                </Fragment>
               ))}
             </ul>
           </Card>
