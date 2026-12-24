@@ -119,17 +119,18 @@ describe('buildFeed', () => {
 
   it('summarises the over after the sixth legal ball and flags a maiden', () => {
     const maiden = buildFeed(Array.from({ length: 6 }, () => ball()))
-    expect(maiden[5].note).toBe('End of over 1: 0 runs (maiden)')
-    expect(maiden[4].note).toBeNull()
+    expect(maiden[5].overNote).toBe('End of over 1: 0 runs (maiden)')
+    expect(maiden[4].overNote).toBeNull()
+    expect(maiden[5].note).toBeNull()
 
     const busy = buildFeed([ball({ batRuns: 4, totalRuns: 4 }), ball({ wicket: true, dismissalType: 'BOWLED' }), ...Array.from({ length: 4 }, () => ball({ batRuns: 1, totalRuns: 1 }))])
-    expect(busy[5].note).toContain('End of over 1: 8 runs, 1 wicket')
-    expect(busy[5].note).not.toContain('maiden')
+    expect(busy[5].overNote).toContain('End of over 1: 8 runs, 1 wicket')
+    expect(busy[5].overNote).not.toContain('maiden')
   })
 
   it('does not call an over a maiden when byes were the only runs', () => {
     const feed = buildFeed([ball({ byeRuns: 1, totalRuns: 1 }), ...Array.from({ length: 5 }, () => ball())])
-    expect(feed[5].note).toBe('End of over 1: 1 run (maiden)')
+    expect(feed[5].overNote).toBe('End of over 1: 1 run (maiden)')
   })
 
   it('orders by delivery number', () => {

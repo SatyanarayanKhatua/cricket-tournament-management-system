@@ -214,6 +214,8 @@ function LiveBody({ match, innings }: { match: Match; innings: Innings }) {
           <ul className="space-y-1">
             {[...feed].reverse().slice(0, 3).map((b) => (
               <li key={b.id}>
+                {/* newest first: the over summary comes after the last ball, so it goes above it */}
+                {b.overNote && <span className="mb-1 block rounded-md bg-tint-strong px-2 py-1 font-bold text-deep">{b.overNote}</span>}
                 <span className="mr-2 font-mono text-muted">{b.label}</span>{b.text}
                 {b.note && <span className="block font-semibold text-accent">{b.note}</span>}
               </li>

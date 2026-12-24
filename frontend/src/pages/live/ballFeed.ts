@@ -17,6 +17,8 @@ export interface FeedBall {
   text: string
   /** A second line for milestones (fifty, hundred, hat-trick) and for the end of an over. */
   note: string | null
+  /** Set on the last ball of an over. It happens after that ball, so lists newest-first show it above the ball. */
+  overNote: string | null
   runs: number
   wicket: boolean
 }
@@ -105,6 +107,7 @@ export function buildFeed(deliveries: Delivery[]): FeedBall[] {
 
     const base = describe(d)
     const notes: string[] = []
+    let overNote: string | null = null
     let text = base.text
 
     // Batter milestones: crossing a multiple of 50 on this ball.
@@ -147,7 +150,7 @@ export function buildFeed(deliveries: Delivery[]): FeedBall[] {
       const wk = list.filter((x) => x.wicket).length
       const bowlerRuns = list.reduce((s, x) => s + x.batRuns + x.wideRuns + x.noBallRuns, 0)
       const maiden = bowlerRuns === 0 && list.filter((x) => x.legalDelivery).length === 6
-      notes.push(`End of over ${over + 1}: ${plural(total)}${wk ? `, ${wk} wicket${wk === 1 ? '' : 's'}` : ''}${maiden ? ' (maiden)' : ''}`)
+      overNote = `End of over ${over + 1}: ${plural(total)}${wk ? `, ${wk} wicket${wk === 1 ? '' : 's'}` : ''}${maiden ? ' (maiden)' : ''}`
     }
 
     return {
@@ -159,6 +162,7 @@ export function buildFeed(deliveries: Delivery[]): FeedBall[] {
       tone: d.wicket ? 'wicket' : base.tone,
       text,
       note: notes.length ? notes.join(' · ') : null,
+      overNote,
       runs: d.totalRuns,
       wicket: d.wicket,
     }
