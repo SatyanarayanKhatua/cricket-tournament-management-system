@@ -13,6 +13,7 @@ import TournamentPage from './pages/TournamentPage'
 import Register from './pages/Register'
 import MatchScoring from './pages/score/MatchScoring'
 import ScoreList from './pages/score/ScoreList'
+import ScoreReport from './pages/score/ScoreReport'
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
           </Route>
           <Route path="score" element={<ScoreList />} />
           <Route path="score/:matchId" element={<MatchScoring />} />
+          <Route path="score/:matchId/report" element={<ScoreReport />} />
           <Route path="*" element={<p>Page not found. <Link to="/" className="underline">Go home</Link></p>} />
         </Route>
       </Routes>

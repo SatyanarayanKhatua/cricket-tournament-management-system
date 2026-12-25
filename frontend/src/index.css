@@ -22,6 +22,18 @@
   --color-sky: #d0ebff;
 }
 
+/* Printing a scorecard: plain white A4 pages. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body {
+    background: #fff !important;
+    min-height: 0;
+  }
+}
+
 @layer base {
   html {
     color-scheme: light;
