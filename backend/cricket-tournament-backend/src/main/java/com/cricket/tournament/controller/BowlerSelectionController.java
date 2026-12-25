@@ -17,10 +17,13 @@ import java.util.Map;
 public class BowlerSelectionController {
 
     private final BowlerSelectionService bowlerSelectionService;
+    private final com.cricket.tournament.service.BatterSelectionService batterSelectionService;
 
     public BowlerSelectionController(
-            BowlerSelectionService bowlerSelectionService) {
+            BowlerSelectionService bowlerSelectionService,
+            com.cricket.tournament.service.BatterSelectionService batterSelectionService) {
         this.bowlerSelectionService = bowlerSelectionService;
+        this.batterSelectionService = batterSelectionService;
     }
 
     @GetMapping("/eligible-bowlers")
@@ -41,6 +44,17 @@ public class BowlerSelectionController {
 
         return Map.of(
                 "message", "Next bowler selected successfully");
+    }
+
+    // Second step of a wicket: name the batter who comes in.
+    @PutMapping("/batter")
+    public Map<String, String> selectBatter(
+            @PathVariable Long inningsId,
+            @Valid @RequestBody com.cricket.tournament.dto.SelectBatterRequest request) {
+
+        batterSelectionService.selectBatter(inningsId, request.getBatterId());
+
+        return Map.of("message", "Next batter selected successfully");
     }
 
     // Finish an over with a different bowler (injury, suspension).

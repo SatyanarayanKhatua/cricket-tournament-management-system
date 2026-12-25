@@ -231,6 +231,87 @@ class ApiIntegrationTest {
         return send(post("/api/innings/" + inningsId + "/deliveries"), body);
     }
 
+    // ---------- two-step wicket: the next batter is chosen after the wicket ----------
+
+    private void chooseBatter(long inningsId, long batterId, int expected) throws Exception {
+        send(put("/api/innings/" + inningsId + "/batter"), "{\"batterId\":" + batterId + "}")
+                .andExpect(status().is(expected));
+    }
+
+    @Test
+    void wicketCanBeRecordedBeforeTheNextBatterIsChosen() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Phi");
+        long tb = createTeam(tid, "Chi");
+        List<Long> a = createPlayers(ta, "PH");
+        List<Long> b = createPlayers(tb, "CH");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 5);
+        long in1 = startInnings(match, 1, ta, tb, a.get(0), a.get(1));
+        selectBowler(in1, b.get(0));
+
+        // Bowled: no incoming batter needed, the striker's end is left empty.
+        ball(in1, a.get(0), a.get(1), b.get(0),
+                ",\"wicket\":true,\"dismissalType\":\"BOWLED\",\"dismissedPlayerId\":" + a.get(0))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in1))
+                .andExpect(jsonPath("$.wickets").value(1))
+                .andExpect(jsonPath("$.batterSelectionRequired").value(true))
+                .andExpect(jsonPath("$.strikerId").doesNotExist())
+                .andExpect(jsonPath("$.nonStrikerId").value(a.get(1)));
+
+        // Nothing else can be scored until a batter is chosen.
+        ball(in1, a.get(2), a.get(1), b.get(0), "").andExpect(status().isConflict());
+        send(post("/api/innings/" + in1 + "/retire"),
+                "{\"batterId\":" + a.get(1) + ",\"type\":\"RETIRED_HURT\",\"incomingBatterId\":" + a.get(2) + "}")
+                .andExpect(status().isConflict());
+
+        // Invalid choices.
+        chooseBatter(in1, a.get(1), 400);   // already at the crease
+        chooseBatter(in1, a.get(0), 400);   // already dismissed
+        chooseBatter(in1, b.get(3), 400);   // other team
+        chooseBatter(in1, 999999, 404);
+
+        chooseBatter(in1, a.get(2), 200);
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in1))
+                .andExpect(jsonPath("$.batterSelectionRequired").value(false))
+                .andExpect(jsonPath("$.strikerId").value(a.get(2)))
+                .andExpect(jsonPath("$.nonStrikerId").value(a.get(1)));
+
+        // No second pick, and scoring resumes.
+        chooseBatter(in1, a.get(3), 409);
+        ball(in1, a.get(2), a.get(1), b.get(0), ",\"batRuns\":1").andExpect(status().isOk());
+    }
+
+    @Test
+    void pendingWicketHandlesNonStrikerRunOutAndUndo() throws Exception {
+        long tid = createTournament("CUSTOM");
+        long ta = createTeam(tid, "Psi");
+        long tb = createTeam(tid, "Omega");
+        List<Long> a = createPlayers(ta, "PS");
+        List<Long> b = createPlayers(tb, "OM");
+        long match = createMatch(tid, ta, tb, "CUSTOM", 5);
+        long in1 = startInnings(match, 1, ta, tb, a.get(0), a.get(1));
+        selectBowler(in1, b.get(0));
+
+        // Non-striker run out at the non-striker's end with no run completed.
+        ball(in1, a.get(0), a.get(1), b.get(0),
+                ",\"wicket\":true,\"dismissalType\":\"RUN_OUT\",\"dismissedPlayerId\":" + a.get(1)
+                + ",\"fielderId\":" + b.get(2) + ",\"runOutEnd\":\"NON_STRIKER_END\"")
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in1))
+                .andExpect(jsonPath("$.batterSelectionRequired").value(true))
+                .andExpect(jsonPath("$.strikerId").value(a.get(0)))
+                .andExpect(jsonPath("$.nonStrikerId").doesNotExist());
+
+        // Undo puts both batters back and clears the wait.
+        send(delete("/api/innings/" + in1 + "/deliveries/last"), null);
+        mvc.perform(get("/api/matches/" + match + "/innings/" + in1))
+                .andExpect(jsonPath("$.wickets").value(0))
+                .andExpect(jsonPath("$.batterSelectionRequired").value(false))
+                .andExpect(jsonPath("$.strikerId").value(a.get(0)))
+                .andExpect(jsonPath("$.nonStrikerId").value(a.get(1)));
+    }
+
     // ---------- matches across tournaments ----------
 
     @Test
@@ -596,7 +677,9 @@ class ApiIntegrationTest {
         // a6 bowled (wicket), incoming a7 required
         ball(in1, a.get(6), a.get(5), b.get(0),
                 ",\"wicket\":true,\"dismissalType\":\"BOWLED\",\"dismissedPlayerId\":" + a.get(6))
-                .andExpect(status().isBadRequest()); // incoming batter missing
+                .andExpect(status().isOk()); // no incoming batter yet: the next batter is chosen afterwards
+        mvc.perform(delete("/api/innings/" + in1 + "/deliveries/last").header("Authorization", adminAuth()))
+                .andExpect(status().isOk());
         ball(in1, a.get(6), a.get(5), b.get(0),
                 ",\"wicket\":true,\"dismissalType\":\"BOWLED\",\"dismissedPlayerId\":" + a.get(6)
                         + ",\"incomingBatterId\":" + a.get(7))

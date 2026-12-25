@@ -182,6 +182,9 @@ function LiveBody({ match, innings }: { match: Match; innings: Innings }) {
               })}
             </tbody>
           </table>
+          {innings.batterSelectionRequired && (
+            <p className="mt-2 text-sm font-semibold text-bad">Wicket! The next batter is coming in.</p>
+          )}
 
           {unbroken && (
             <p className="mt-2 text-sm text-soft">

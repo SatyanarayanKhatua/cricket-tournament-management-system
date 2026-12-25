@@ -80,6 +80,12 @@ public class BallDeliveryService {
                     "Cannot record a delivery because the innings is not in progress");
         }
         
+        if (innings.isBatterSelectionRequired()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Choose the next batter before recording another delivery");
+        }
+
         if (innings.isBowlerSelectionRequired()) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -480,14 +486,13 @@ public class BallDeliveryService {
         boolean inningsCompleted =
                 targetReached || oversFinished || wicketsFinished;
 
-        // Require a replacement batter only if the innings continues.
-        if (request.isWicket()
+        // With no incoming batter named, the dismissed batter's end stays empty
+        // and the scorer picks the next batter in a second step.
+        boolean batterPending = request.isWicket()
                 && !inningsCompleted
-                && incomingBatter == null) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Incoming batter ID is required because the innings continues");
+                && incomingBatter == null;
+        if (batterPending) {
+            innings.setBatterSelectionRequired(true);
         }
 
         // Mark the innings as completed when any limit is reached.
@@ -582,6 +587,10 @@ public class BallDeliveryService {
         if (innings.getStatus() != InningsStatus.IN_PROGRESS) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "A batter can only retire during an innings in progress");
+        }
+        if (innings.isBatterSelectionRequired()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Choose the next batter before recording a retirement");
         }
         if (innings.getCurrentBowler() == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -746,6 +755,7 @@ public class BallDeliveryService {
         }
         innings.setNextDeliveryNumber(last.getDeliveryNumber());
         innings.setBowlerSelectionRequired(false);
+        innings.setBatterSelectionRequired(false);
         innings.setStatus(InningsStatus.IN_PROGRESS);
 
         deliveryRepository.delete(last);

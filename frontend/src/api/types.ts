@@ -119,6 +119,8 @@ export interface Innings {
   currentBowlerId: number | null
   currentBowlerName: string | null
   bowlerSelectionRequired: boolean
+  /** A wicket fell and the next batter has not been chosen yet; one end is empty. */
+  batterSelectionRequired: boolean
 }
 
 export interface Delivery {

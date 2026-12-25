@@ -87,6 +87,10 @@ public class Innings {
     @Column(name = "bowler_selection_required", nullable = false)
     private boolean bowlerSelectionRequired = false;
 
+    // A wicket fell and the next batter has not been chosen yet (one end is empty).
+    @Column(name = "batter_selection_required", nullable = false, columnDefinition = "boolean default false")
+    private boolean batterSelectionRequired = false;
+
     // Optimistic locking: a stale save (two scorers at once) is rejected.
     @jakarta.persistence.Version
     @Column(name = "version", nullable = false, columnDefinition = "bigint default 0")
@@ -233,6 +237,14 @@ public class Innings {
         this.nextDeliveryNumber = nextDeliveryNumber;
     }
     
+    public boolean isBatterSelectionRequired() {
+        return batterSelectionRequired;
+    }
+
+    public void setBatterSelectionRequired(boolean batterSelectionRequired) {
+        this.batterSelectionRequired = batterSelectionRequired;
+    }
+
     public boolean isBowlerSelectionRequired() {
         return bowlerSelectionRequired;
     }
