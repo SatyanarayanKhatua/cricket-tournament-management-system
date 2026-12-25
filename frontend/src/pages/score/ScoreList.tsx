@@ -24,9 +24,16 @@ export default function ScoreList() {
               <p className="mb-3 text-muted">
                 {new Date(m.matchDateTime).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {m.venue}
               </p>
-              <Link to={`/score/${m.id}`} className="inline-block rounded-lg bg-accent px-4 py-2 font-bold text-white">
-                {action}
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link to={`/score/${m.id}`} className="inline-block rounded-lg bg-accent px-4 py-2 font-bold text-white">
+                  {action}
+                </Link>
+                {status === 'COMPLETED' && (
+                  <Link to={`/score/${m.id}/report`} className="inline-block rounded-lg border-2 border-accent px-4 py-2 font-bold text-accent hover:bg-tint">
+                    Download scorecard
+                  </Link>
+                )}
+              </div>
             </Card>
           ))}
         </div>

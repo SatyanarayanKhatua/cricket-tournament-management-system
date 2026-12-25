@@ -12,7 +12,7 @@ export default function Layout() {
   return (
     <>
       {/* only pinned to the top on larger screens: on a phone it would eat too much of the page */}
-      <header className="relative z-20 border-b-[3px] border-grass bg-white/90 text-ink backdrop-blur-md sm:sticky sm:top-0">
+      <header className="relative z-20 border-b-[3px] border-grass bg-white/90 text-ink backdrop-blur-md sm:sticky sm:top-0 print:hidden">
         <nav className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:min-h-15 sm:px-10">
           <Link to="/" className="mr-1 flex items-center gap-2.5 text-xl font-black text-deep sm:mr-3">
             <span className="bat-logo" aria-hidden="true" />
@@ -38,7 +38,7 @@ export default function Layout() {
           </div>
         </nav>
       </header>
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-10">
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-10 print:max-w-none print:p-0">
         <Outlet />
       </main>
     </>

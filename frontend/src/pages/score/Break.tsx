@@ -57,6 +57,11 @@ export default function Break({ match, innings, sides, xi }: { match: Match; inn
               ↶ Undo last ball
             </Button>
           )}
+          {match.status === 'COMPLETED' && (
+            <Link to={`/score/${match.id}/report`} className="inline-block rounded-lg border-2 border-accent px-4 py-2 font-bold text-accent transition hover:bg-tint">
+              Download scorecard
+            </Link>
+          )}
           {match.status === 'COMPLETED' && !match.resultLocked && (
             <Button type="button" disabled={busy} onClick={closeMatch}>Close</Button>
           )}
