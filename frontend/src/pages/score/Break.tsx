@@ -78,7 +78,7 @@ export default function Break({ match, innings, sides, xi }: { match: Match; inn
         {match.resultLocked && <p className="mt-3 text-sm text-muted">This match is closed, so its last ball can no longer be undone.</p>}
       </Card>
 
-      {match.status === 'LIVE' && (
+      {(match.status === 'LIVE' || (match.status === 'COMPLETED' && !match.resultLocked)) && (
         <Card className="mb-3">
           <Check label="Commentary" checked={commentaryOn} onChange={(e) => setCommentaryOn(e.target.checked)} />
           {commentaryOn && <CommentBox matchId={match.id} value={note} onChange={setNote} attachNote={false} />}

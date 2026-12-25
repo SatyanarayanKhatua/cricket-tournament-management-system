@@ -1599,11 +1599,17 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/matches/" + m)).andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.resultLocked").value(false));
 
+        // a finished match still takes a closing note until it is closed
+        send(post("/api/matches/" + m + "/comments"), "{\"text\":\"Man of the series: Sam\"}").andExpect(status().isOk());
+
         // closing it (no player of the match chosen) locks the result; closing twice is harmless
         send(post("/api/matches/" + m + "/finalise"), null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultLocked").value(true))
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
         send(post("/api/matches/" + m + "/finalise"), null).andExpect(status().isOk());
+
+        // once closed, no more comments
+        send(post("/api/matches/" + m + "/comments"), "{\"text\":\"Too late\"}").andExpect(status().isConflict());
 
         // nothing can be undone any more, and the match stays completed
         mvc.perform(delete("/api/innings/" + i2 + "/deliveries/last").header("Authorization", adminAuth()))

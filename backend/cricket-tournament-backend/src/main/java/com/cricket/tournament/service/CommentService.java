@@ -46,9 +46,13 @@ public class CommentService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Match not found with ID: " + matchId));
 
-        if (match.getStatus() != MatchStatus.LIVE) {
+        // A finished match stays open for comments (man of the match, man of the series)
+        // until the scorer closes it.
+        boolean open = match.getStatus() == MatchStatus.LIVE
+                || (match.getStatus() == MatchStatus.COMPLETED && !match.isResultLocked());
+        if (!open) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Comments can only be posted while the match is live");
+                    "Comments can only be posted while the match is live or before it is closed");
         }
 
         String body = text == null ? "" : text.trim().replaceAll("\\s+", " ");
