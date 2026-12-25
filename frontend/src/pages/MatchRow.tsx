@@ -28,6 +28,10 @@ export default function MatchRow({ match, showTournament = false }: { match: Mat
       </div>
       <p className="mt-0.5 text-xs text-muted">{details}</p>
       {match.status === 'COMPLETED' && <p className="mt-1 font-bold text-deep">{match.resultSummary ?? 'Match completed'}</p>}
+      {/* an abandoned match shows why, in the same place a finished match shows its result */}
+      {match.status === 'CANCELLED' && match.cancelReason && (
+        <p className="mt-1 text-sm font-semibold text-bad">Abandoned: {match.cancelReason}</p>
+      )}
     </Link>
   )
 }
