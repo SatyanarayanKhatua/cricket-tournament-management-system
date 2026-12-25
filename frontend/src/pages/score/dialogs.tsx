@@ -115,6 +115,8 @@ export function BowlerDialog({ innings, match, figures, additional, onClose }: {
     queryFn: () => api<{ playerId: number; playerName: string }[]>(`/api/innings/${innings.id}/eligible-bowlers`),
     // Once a bowler is chosen the list no longer applies, so it must not reload.
     enabled: !save.isPending && !save.isSuccess,
+    // The list changes every over, so an old copy must never be shown while the new one loads.
+    gcTime: 0,
   })
   const [picked, setPicked] = useState<number>()
 
