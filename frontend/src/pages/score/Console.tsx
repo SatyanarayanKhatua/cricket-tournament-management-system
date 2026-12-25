@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError, api } from '../../api/client'
-import { useSave } from '../../api/hooks'
+import { refreshAfterBall, useSave } from '../../api/hooks'
 import type { Innings, Match, PlayingXi } from '../../api/types'
 import { Alert, Button, Card, Check, outline } from '../../components/ui'
 import { autoCorrect } from './spelling'
@@ -47,7 +47,7 @@ export default function Console({ match, innings, sides, xi }: {
       setDismissedBowler(-1)
     },
     // Reload either way: after a lost connection the ball may or may not have been saved.
-    onSettled: () => queryClient.invalidateQueries(),
+    onSettled: () => refreshAfterBall(queryClient, match.id),
   })
 
   const batSide = sides.find((s) => s.id === innings.battingTeamId)!
