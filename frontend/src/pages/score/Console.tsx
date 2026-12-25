@@ -11,7 +11,7 @@ import CancelMatchButton from './CancelMatch'
 import CommentBox from './CommentBox'
 import OverCommentDialog from './OverCommentDialog'
 import { useCommentaryEnabled } from './useCommentaryEnabled'
-import { BowlerDialog, MoreActions, WicketDialog } from './dialogs'
+import { BowlerDialog, MoreActions, NextBatterDialog, WicketDialog } from './dialogs'
 import { overs, useInningsDetail, type Side } from './useMatchData'
 
 const EXTRA_LABELS: [keyof Extras, string][] = [
@@ -24,13 +24,17 @@ export default function Console({ match, innings, sides, xi }: {
   const { deliveries, batting, bowling } = useInningsDetail(innings.id)
   const [extras, setExtras] = useState<Extras>(noExtras)
   const [commentary, setCommentary] = useState('')
-  const [dialog, setDialog] = useState<'wicket' | 'more' | 'bowler'>()
+  const [dialog, setDialog] = useState<'wicket' | 'more' | 'bowler' | 'batter'>()
   const [dismissedBowler, setDismissedBowler] = useState(-1)
+  // The batter popup opens by itself once per wicket; this remembers the wicket count it was closed at.
+  const [dismissedBatter, setDismissedBatter] = useState(-1)
+  // The batter just given out, so the next-batter list is right before the scorecard reloads.
+  const [lastOut, setLastOut] = useState<number>()
   const [commentaryOn, setCommentaryOn] = useCommentaryEnabled()
   // The over-end commentary popup is offered once per over; this remembers the ball count it was handled at.
   const [overNoteDone, setOverNoteDone] = useState(-1)
   const queryClient = useQueryClient()
-  const undo = useSave(() => setExtras(noExtras))
+  const undo = useSave(() => { setExtras(noExtras); setLastOut(undefined) })
 
   const ball = useMutation({
     mutationFn: (body: object) => api(`/api/innings/${innings.id}/deliveries`, {
@@ -53,23 +57,27 @@ export default function Console({ match, innings, sides, xi }: {
   const batSide = sides.find((s) => s.id === innings.battingTeamId)!
   const bowlSide = sides.find((s) => s.id === innings.bowlingTeamId)!
   const gone = new Set(batting.data?.filter((b) => b.out && b.dismissalType !== 'RETIRED_HURT').map((b) => b.batterId))
+  if (lastOut != null) gone.add(lastOut)
   const nextBatters = batSide.players.filter((p) => p.id !== innings.strikerId && p.id !== innings.nonStrikerId && !gone.has(p.id))
 
   const loading = !deliveries.data || !batting.data || !bowling.data
   // Nothing may be entered until the screen shows the result of the last action.
   const busy = ball.isPending || undo.isPending || loading
   const needsBowler = innings.bowlerSelectionRequired || innings.currentBowlerId == null
-  const blocked = busy || needsBowler
+  const needsBatter = innings.batterSelectionRequired
+  const blocked = busy || needsBowler || needsBatter
   // The popup opens by itself once per over; closing it leaves a button to reopen it (e.g. to undo first).
   // With commentary on, an over's end first offers the commentary popup, then the bowler popup.
-  const overNoteOpen = commentaryOn && needsBowler && innings.legalBalls > 0 && innings.legalBalls % 6 === 0 && !dialog && !busy && overNoteDone !== innings.legalBalls
-  const bowlerOpen = dialog === 'bowler' || (needsBowler && !dialog && !busy && !overNoteOpen && dismissedBowler !== innings.legalBalls)
+  const overNoteOpen = commentaryOn && needsBowler && !needsBatter && innings.legalBalls > 0 && innings.legalBalls % 6 === 0 && !dialog && !busy && overNoteDone !== innings.legalBalls
+  const bowlerOpen = dialog === 'bowler' || (needsBowler && !needsBatter && !dialog && !busy && !overNoteOpen && dismissedBowler !== innings.legalBalls)
+  // After a wicket the batter is chosen before anything else, including the bowler for the next over.
+  const batterOpen = needsBatter && (dialog === 'batter' || (!dialog && !busy && dismissedBatter !== innings.wickets))
 
   const error = ball.error ?? undo.error ?? deliveries.error ?? batting.error ?? bowling.error
   const lost = ball.error instanceof ApiError && ball.error.status === 0
 
   const atCrease = [innings.strikerId, innings.nonStrikerId].map((id, i) => ({
-    name: i ? innings.nonStrikerName : innings.strikerName,
+    name: (i ? innings.nonStrikerName : innings.strikerName) ?? 'Waiting for the next batter',
     figures: batting.data?.find((b) => b.batterId === id),
   }))
   const bowler = bowling.data?.find((b) => b.bowlerId === innings.currentBowlerId)
@@ -122,7 +130,8 @@ export default function Console({ match, innings, sides, xi }: {
         </div>
 
         <Card>
-          {needsBowler && <Button className="mb-3 w-full" disabled={busy} onClick={() => setDialog('bowler')}>Choose bowler</Button>}
+          {needsBatter && <Button className="mb-3 w-full" disabled={busy} onClick={() => setDialog('batter')}>Choose next batter</Button>}
+          {needsBowler && !needsBatter && <Button className="mb-3 w-full" disabled={busy} onClick={() => setDialog('bowler')}>Choose bowler</Button>}
           <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
             {EXTRA_LABELS.map(([key, label]) => (
               <button key={key} type="button" aria-pressed={extras[key]} disabled={blocked}
@@ -157,7 +166,7 @@ export default function Console({ match, innings, sides, xi }: {
               onClick={() => undo.mutate({ path: `/api/innings/${innings.id}/deliveries/last`, method: 'DELETE' })}>
               ↶ Undo last ball
             </Button>
-            <Button type="button" className={outline} disabled={busy} onClick={() => setDialog('more')}>More actions</Button>
+            <Button type="button" className={outline} disabled={busy || needsBatter} onClick={() => setDialog('more')}>More actions</Button>
           </div>
           <div className="mt-3"><CancelMatchButton match={match} /></div>
         </Card>
@@ -165,6 +174,14 @@ export default function Console({ match, innings, sides, xi }: {
 
       {overNoteOpen && (
         <OverCommentDialog matchId={match.id} over={Math.floor(innings.legalBalls / 6)} onClose={() => setOverNoteDone(innings.legalBalls)} />
+      )}
+      {batterOpen && (
+        <NextBatterDialog innings={innings} nextBatters={nextBatters}
+          additional={(onAdded) => (
+            <AdditionalPlayerButton match={match} side={batSide} xi={xi} onAdded={onAdded}
+              unavailableIds={[innings.strikerId, innings.nonStrikerId, ...gone].filter((id): id is number => id != null)} />
+          )}
+          onClose={() => { setDialog(undefined); setDismissedBatter(innings.wickets) }} />
       )}
       {bowlerOpen && bowling.data && innings.bowlerSelectionRequired && (
         <BowlerDialog innings={innings} match={match} figures={bowling.data}
@@ -176,12 +193,9 @@ export default function Console({ match, innings, sides, xi }: {
       )}
       {dialog === 'wicket' && (
         <WicketDialog innings={innings} extras={extras} fielders={bowlSide.players}
-          substituteFielders={bowlSide.squad.filter((p) => !bowlSide.players.some((x) => x.id === p.id))} nextBatters={nextBatters} pending={ball.isPending} error={ball.error}
-          additional={(onAdded) => (
-            <AdditionalPlayerButton match={match} side={batSide} xi={xi} onAdded={onAdded}
-              unavailableIds={[innings.strikerId, innings.nonStrikerId, ...gone].filter((id): id is number => id != null)} />
-          )}
-          onClose={() => { setDialog(undefined); ball.reset() }} onConfirm={(w) => ball.mutate(wicketBody(extras, w))} />
+          substituteFielders={bowlSide.squad.filter((p) => !bowlSide.players.some((x) => x.id === p.id))} pending={ball.isPending} error={ball.error}
+          onClose={() => { setDialog(undefined); ball.reset() }}
+          onConfirm={(w) => { setLastOut(Number(w.fields.dismissedPlayerId)); ball.mutate(wicketBody(extras, w)) }} />
       )}
       {dialog === 'more' && (
         <MoreActions match={match} innings={innings} sides={sides} nextBatters={nextBatters} xiDefined={xi.defined} onClose={() => setDialog(undefined)} />

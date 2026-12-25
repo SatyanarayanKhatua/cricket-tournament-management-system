@@ -552,6 +552,8 @@ public class InningsService {
                 bowler == null ? null : bowler.getName(),
                 innings.isBowlerSelectionRequired());
 
+        response.setBatterSelectionRequired(innings.isBatterSelectionRequired());
+
         response.setTotalRuns(innings.getTotalRuns());
         response.setWickets(innings.getWickets());
         response.setLegalBalls(innings.getLegalBalls());

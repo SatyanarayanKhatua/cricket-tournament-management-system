@@ -266,6 +266,11 @@ public class InningsResponse {
     public String getCurrentBowlerName() { return currentBowlerName; }
     public boolean isBowlerSelectionRequired() { return bowlerSelectionRequired; }
 
+    private boolean batterSelectionRequired;
+
+    public boolean isBatterSelectionRequired() { return batterSelectionRequired; }
+    public void setBatterSelectionRequired(boolean required) { this.batterSelectionRequired = required; }
+
     public void setBowlerState(Long id, String name, boolean selectionRequired) {
         this.currentBowlerId = id;
         this.currentBowlerName = name;

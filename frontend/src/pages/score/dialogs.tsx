@@ -14,26 +14,24 @@ import { overs, type Side } from './useMatchData'
 const choice = (on: boolean) =>
   `cursor-pointer rounded-lg border-2 p-2 font-semibold ${on ? 'border-accent bg-accent/15 text-accent' : 'border-line'}`
 
-export function WicketDialog({ innings, extras, fielders, substituteFielders = [], nextBatters, pending, error, additional, onClose, onConfirm }: {
-  innings: Innings; extras: Extras; fielders: Player[]; nextBatters: Player[]; pending: boolean; error: Error | null
+export function WicketDialog({ innings, extras, fielders, substituteFielders = [], pending, error, onClose, onConfirm }: {
+  innings: Innings; extras: Extras; fielders: Player[]; pending: boolean; error: Error | null
   /** Squad members outside the playing XI; any of them may field as a substitute. */
   substituteFielders?: Player[]
-  /** Renders the Additional players button; the callback receives the player that was added. */
-  additional?: (onAdded: (playerId: number) => void) => ReactNode
   onClose: () => void; onConfirm: (wicket: WicketDetails) => void
 }) {
   const allowed = allowedDismissals(extras, innings.freeHit)
   const [type, setType] = useState<Dismissal>(allowed[0])
   const [out, setOut] = useState(String(innings.strikerId))
   const [fielder, setFielder] = useState('')
-  const [next, setNext] = useState('')
   const [runs, setRuns] = useState('0')
   const [end, setEnd] = useState<'STRIKER_END' | 'NON_STRIKER_END'>('STRIKER_END')
 
   const runOut = type === 'RUN_OUT'
   const dismissed = strikerOnly(type) ? innings.strikerId! : Number(out)
   const completed = runOut ? Number(runs) : 0
-  const incomplete = (needsFielder(type) && !fielder) || (nextBatters.length > 0 && !next)
+  // The next batter is chosen after the wicket is recorded, so viewers see it straight away.
+  const incomplete = needsFielder(type) && !fielder
 
   const confirm = () => onConfirm({
     runs: completed,
@@ -42,20 +40,12 @@ export function WicketDialog({ innings, extras, fielders, substituteFielders = [
       dismissalType: type,
       dismissedPlayerId: dismissed,
       fielderId: needsFielder(type) ? Number(fielder) : undefined,
-      incomingBatterId: next ? Number(next) : undefined,
       ...(runOut && {
         runOutEnd: end,
         battersCrossed: crossedForRunOut(completed, end, dismissed === innings.strikerId),
       }),
     },
   })
-
-  const list = (players: Player[]) => (
-    <>
-      <option value="">Choose a player</option>
-      {players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-    </>
-  )
 
   return (
     <Modal title="Wicket" onClose={onClose}>
@@ -94,12 +84,41 @@ export function WicketDialog({ innings, extras, fielders, substituteFielders = [
             </Select>
           </>
         )}
-        {nextBatters.length > 0 && <Select label="Next batter" value={next} onChange={(e) => setNext(e.target.value)}>{list(nextBatters)}</Select>}
       </div>
-      {additional && <div className="mb-3">{additional((id) => setNext(String(id)))}</div>}
       <div className="flex justify-between">
         <Button type="button" className={outline} onClick={onClose}>Cancel</Button>
         <Button className="!bg-red-600 !text-white !shadow-none" disabled={incomplete || pending} onClick={confirm}>Confirm wicket</Button>
+      </div>
+    </Modal>
+  )
+}
+
+/** Second step of a wicket: the scorer names the batter who walks in. */
+export function NextBatterDialog({ innings, nextBatters, additional, onClose }: {
+  innings: Innings; nextBatters: Player[]; onClose: () => void
+  additional?: (onAdded: (playerId: number) => void) => ReactNode
+}) {
+  const save = useSave(onClose)
+  // The next batter in the batting order is suggested; the scorer can pick anyone else.
+  const [picked, setPicked] = useState<number | undefined>(nextBatters[0]?.id)
+
+  return (
+    <Modal title="Next batter" onClose={onClose}>
+      <p className="mb-3 text-muted">The wicket is recorded. Choose the batter who comes in.</p>
+      {save.error && <Alert>{save.error.message}</Alert>}
+      {nextBatters.length === 0 && <Alert>No batter is left in the playing XI. Add an additional player.</Alert>}
+      {nextBatters.map((p) => (
+        <button key={p.id} type="button" aria-pressed={picked === p.id} onClick={() => setPicked(p.id)}
+          className={`mb-2 flex w-full justify-between gap-2 text-left ${choice(picked === p.id)}`}>
+          <span>{p.name}</span>
+        </button>
+      ))}
+      {additional && <div className="mt-1">{additional(setPicked)}</div>}
+      <div className="mt-3 flex justify-end">
+        <Button disabled={!picked || save.isPending}
+          onClick={() => save.mutate({ path: `/api/innings/${innings.id}/batter`, method: 'PUT', body: { batterId: picked } })}>
+          Send in batter
+        </Button>
       </div>
     </Modal>
   )
