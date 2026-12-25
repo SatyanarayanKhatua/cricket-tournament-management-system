@@ -79,10 +79,6 @@ export default function Break({ match, innings, sides, xi }: { match: Match; inn
       </Card>
 
       {match.status === 'LIVE' && (
-        <div className="mb-3"><CancelMatchButton match={match} /></div>
-      )}
-
-      {match.status === 'LIVE' && (
         <Card className="mb-3">
           <Check label="Commentary" checked={commentaryOn} onChange={(e) => setCommentaryOn(e.target.checked)} />
           {commentaryOn && <CommentBox matchId={match.id} value={note} onChange={setNote} attachNote={false} />}
@@ -105,6 +101,10 @@ export default function Break({ match, innings, sides, xi }: { match: Match; inn
 
       {!finished && last && (
         <Openers key={last.id} match={match} sides={sides} xi={xi} inningsNumber={last.inningsNumber + 1} batting={nextBatting(match, last)} />
+      )}
+
+      {match.status === 'LIVE' && (
+        <div className="mt-3"><CancelMatchButton match={match} /></div>
       )}
     </div>
   )
