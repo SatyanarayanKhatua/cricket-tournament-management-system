@@ -8,7 +8,7 @@ function Avatar({ name, size }: { name: string; size: 'sm' | 'lg' }) {
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-grass to-deep font-black text-white uppercase shadow-sm ${size === 'sm' ? 'size-8 text-sm' : 'size-11 text-lg'}`}
+      className={`grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-grass to-[#14532d] font-black text-white uppercase shadow-sm ${size === 'sm' ? 'size-8 text-sm' : 'size-11 text-lg'}`}
     >
       {name.trim().charAt(0) || '?'}
     </span>
@@ -60,7 +60,7 @@ export default function AccountMenu({ session, onLogout }: { session: Session; o
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex cursor-pointer items-center gap-2 rounded-full border py-1 pr-3 pl-1 transition hover:bg-tint ${open ? 'border-accent bg-tint' : 'border-line-strong bg-white'}`}
+        className={`flex cursor-pointer items-center gap-2 rounded-full border py-1 pr-3 pl-1 transition hover:bg-tint ${open ? 'border-accent bg-tint' : 'border-line-strong bg-surface'}`}
       >
         <Avatar name={session.username} size="sm" />
         <span className="hidden text-left leading-tight sm:block">
@@ -73,7 +73,7 @@ export default function AccountMenu({ session, onLogout }: { session: Session; o
       </button>
 
       {open && (
-        <div role="menu" className="menu-pop absolute right-0 z-30 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_16px_40px_rgb(20_83_45_/_0.18)]">
+        <div role="menu" className="menu-pop absolute right-0 z-30 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_16px_40px_rgb(20_83_45_/_0.18)]">
           <div className="flex items-center gap-3 bg-tint px-4 py-3">
             <Avatar name={session.username} size="lg" />
             <div className="min-w-0">

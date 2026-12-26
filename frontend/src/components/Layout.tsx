@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { logout, useSession } from '../auth/useAuth'
 import AccountMenu from './AccountMenu'
+import ThemeToggle from './ThemeToggle'
 
 const nav = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-3.5 py-1.5 font-bold transition ${isActive ? 'bg-accent text-white' : 'text-muted hover:bg-tint hover:text-deep'}`
@@ -12,7 +13,7 @@ export default function Layout() {
   return (
     <>
       {/* only pinned to the top on larger screens: on a phone it would eat too much of the page */}
-      <header className="relative z-20 border-b-[3px] border-grass bg-white/90 text-ink backdrop-blur-md sm:sticky sm:top-0 print:hidden">
+      <header className="relative z-20 border-b-[3px] border-grass bg-surface/90 text-ink backdrop-blur-md sm:sticky sm:top-0 print:hidden">
         <nav className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:min-h-15 sm:px-10">
           <Link to="/" className="mr-1 flex items-center gap-2.5 text-xl font-black text-deep sm:mr-3">
             <span className="bat-logo" aria-hidden="true" />
@@ -27,6 +28,7 @@ export default function Layout() {
           </div>
 
           <div className="ml-auto flex items-center gap-3">
+            <ThemeToggle />
             {session ? (
               <AccountMenu session={session} onLogout={() => logout().then(() => navigate('/'))} />
             ) : (

@@ -31,7 +31,7 @@ function TargetRing({ runs, target }: { runs: number; target: number }) {
   return (
     <div className="relative size-24 shrink-0" role="img" aria-label={`${pct}% of the target`}>
       <svg viewBox="0 0 132 132" className="-rotate-90">
-        <circle cx="66" cy="66" r="56" fill="none" strokeWidth="12" stroke="#e0f0e3" />
+        <circle cx="66" cy="66" r="56" fill="none" strokeWidth="12" className="stroke-tint-strong" />
         <circle
           cx="66" cy="66" r="56" fill="none" strokeWidth="12" strokeLinecap="round" stroke="#2f9e44"
           strokeDasharray="352" strokeDashoffset={352 * (1 - pct / 100)}

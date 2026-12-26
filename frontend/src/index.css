@@ -47,7 +47,7 @@
   input,
   select,
   textarea {
-    background-color: #fff;
+    background-color: var(--color-surface);
     color: inherit;
   }
   ::placeholder {
@@ -175,7 +175,7 @@
   box-shadow: 0 14px 34px rgb(20 83 45 / 0.25);
   background:
     linear-gradient(180deg, var(--color-sky) 0 40%, transparent 40%),
-    repeating-linear-gradient(90deg, #2f9e44 0 7cqw, #37b24d 7cqw 14cqw);
+    repeating-linear-gradient(90deg, var(--stripe-a, #2f9e44) 0 7cqw, var(--stripe-b, #37b24d) 7cqw 14cqw);
 }
 .scene::before {
   content: '';
@@ -407,7 +407,7 @@
   color: #fff;
   font-weight: 900;
   font-size: 42px;
-  background: var(--color-deep);
+  background: #14532d;
   clip-path: polygon(0 0, 100% 12%, 100% 88%, 0 100%);
   transform-origin: left bottom;
   animation: fx-flag 1.6s 0.5s both;
@@ -459,7 +459,7 @@
   font-size: min(20vw, 170px);
   font-weight: 900;
   color: #fff;
-  background: var(--color-deep);
+  background: #14532d;
   border: 6px solid #fff;
   border-radius: 18px;
   box-shadow: 0 20px 60px rgb(0 0 0 / 0.4);
@@ -532,9 +532,9 @@
   padding: 12px 30px;
   font-size: min(12vw, 96px);
   font-weight: 900;
-  color: var(--color-bad);
+  color: #b91c1c;
   background: #fff;
-  border: 5px solid var(--color-bad);
+  border: 5px solid #b91c1c;
   border-radius: 60px;
   transform: translateX(-50%);
   box-shadow: 0 14px 40px rgb(0 0 0 / 0.3);
@@ -547,7 +547,7 @@
   left: 46%;
   bottom: -24px;
   border: 14px solid transparent;
-  border-top: 20px solid var(--color-bad);
+  border-top: 20px solid #b91c1c;
 }
 @keyframes fx-bubble {
   0% { transform: translateX(-50%) scale(0.1); }
@@ -584,5 +584,61 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition: none !important;
+  }
+}
+
+/* ===== dark theme: "match under lights". Screen only, so printing is always light. ===== */
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-ink: #e6f2e9;
+    --color-soft: #bdd2c3;
+    --color-muted: #93ab9b;
+    --color-line: #233a2c;
+    --color-line-strong: #355742;
+    --color-surface: #13231a;
+    --color-panel: #13231a;
+    --color-tint: #1b3124;
+    --color-tint-strong: #24402e;
+    --color-deep: #b7ebc3;
+    --color-good: #51cf66;
+    --color-bad: #ff7b7b;
+    --color-sky: #0b1b33;
+    --color-red-50: #3b1a1c;
+    --color-amber-100: #3d2e0a;
+    --color-amber-700: #ffc94d;
+    --color-amber-800: #ffd875;
+    --stripe-a: #1c5e2d;
+    --stripe-b: #226b35;
+  }
+  :root[data-theme='dark'] body {
+    background: linear-gradient(#0e2015 0, #0a140e 320px) fixed, #0a140e;
+  }
+  /* green text needs to be brighter on a dark page; green buttons stay as they are */
+  :root[data-theme='dark'] .text-accent {
+    color: #51cf66;
+  }
+  /* white text sits on these, so they keep their stronger colours */
+  :root[data-theme='dark'] .bg-bad {
+    background-color: #c92a2a;
+  }
+  :root[data-theme='dark'] .bg-good {
+    background-color: #2f9e44;
+  }
+  :root[data-theme='dark'] .scene-cloud {
+    background: #24385a;
+    box-shadow: 30px -10px 0 4px #24385a, 60px 2px 0 0 #24385a;
+  }
+  /* the moon */
+  :root[data-theme='dark'] .scene::after {
+    content: '';
+    position: absolute;
+    right: 40px;
+    top: 20px;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #f1f3f5;
+    box-shadow: 0 0 28px #f1f3f5;
   }
 }

@@ -23,7 +23,7 @@ export function Field({ label, error, ...props }: ComponentProps<'input'> & { la
     <label className="mb-3 block min-w-0">
       <span className="mb-1 block text-xs font-semibold text-muted">{label}</span>
       <input
-        className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 sm:text-sm"
+        className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 sm:text-sm"
         aria-invalid={!!error}
         {...props}
       />
@@ -55,7 +55,7 @@ export function Select({ label, error, children, ...props }: ComponentProps<'sel
     <label className="mb-3 block min-w-0">
       <span className="mb-1 block text-xs font-semibold text-muted">{label}</span>
       <select
-        className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 sm:text-sm"
+        className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 sm:text-sm"
         aria-invalid={!!error}
         {...props}
       >
@@ -75,5 +75,5 @@ export function Check({ label, ...props }: ComponentProps<'input'> & { label: st
   )
 }
 
-export const outline = 'border border-line-strong !bg-white !text-ink !shadow-none hover:!bg-tint'
+export const outline = 'border border-line-strong !bg-surface !text-ink !shadow-none hover:!bg-tint'
 export const small = '!px-3 !py-1 text-xs'
