@@ -652,3 +652,38 @@
     box-shadow: 0 0 28px #f1f3f5;
   }
 }
+
+/* Welcome screen: a ball that bounces on a shadow. */
+.splash-ball {
+  animation: splash-bounce 0.9s ease-in-out infinite alternate;
+}
+@keyframes splash-bounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-28px); }
+}
+.splash-spin {
+  animation: splash-spin 2.4s linear infinite;
+}
+@keyframes splash-spin {
+  to { transform: rotate(360deg); }
+}
+.sp-rise {
+  opacity: 0;
+  animation: sp-rise 0.6s ease-out forwards;
+}
+.sp-pop {
+  opacity: 0;
+  animation: sp-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+@keyframes sp-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sp-pop {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-ball, .splash-spin { animation: none; }
+  .sp-rise, .sp-pop { animation: none; opacity: 1; }
+}

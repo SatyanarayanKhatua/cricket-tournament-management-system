@@ -1,5 +1,6 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import SplashScreen from './components/SplashScreen'
 import ChangePassword from './pages/ChangePassword'
 import Home from './pages/Home'
 import Login from './pages/Login'
@@ -18,6 +19,7 @@ import ScoreReport from './pages/score/ScoreReport'
 export default function App() {
   return (
     <BrowserRouter>
+      <SplashScreen />
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />

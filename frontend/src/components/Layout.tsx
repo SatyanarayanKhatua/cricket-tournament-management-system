@@ -44,6 +44,9 @@ export default function Layout() {
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-10 print:max-w-none print:p-0">
         <Outlet />
       </main>
+      <footer className="px-4 pb-6 text-center text-xs text-muted print:hidden">
+        © 2026 Satyanarayan Khatua. All rights reserved.
+      </footer>
     </>
   )
 }
