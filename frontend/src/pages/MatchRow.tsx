@@ -12,7 +12,7 @@ export default function MatchRow({ match, showTournament = false }: { match: Mat
   return (
     <Link
       to={`/matches/${match.id}`}
-      className="block rounded-xl border border-line bg-white p-3 transition hover:-translate-y-0.5 hover:border-accent hover:shadow-md"
+      className="block rounded-xl border border-line bg-surface p-3 transition hover:-translate-y-0.5 hover:border-accent hover:shadow-md"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-extrabold text-ink">

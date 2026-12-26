@@ -5,6 +5,13 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CricketHub</title>
+    <script>
+      // set the theme before the first paint, so a dark page does not flash white (same rule as src/theme.ts)
+      var saved = null
+      try { saved = localStorage.getItem('crickethub-theme') } catch (e) {}
+      var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -93,8 +93,8 @@ function YAxis({ ticks, y }: { ticks: number[]; y: (v: number) => number }) {
     <>
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke="#dbe9dd" strokeDasharray={t === 0 ? undefined : '3 4'} />
-          <text x={PAD.left - 6} y={y(t) + 3} textAnchor="end" fontSize="10" fill="#5d7566">{t}</text>
+          <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} className="stroke-line" strokeDasharray={t === 0 ? undefined : '3 4'} />
+          <text x={PAD.left - 6} y={y(t) + 3} textAnchor="end" fontSize="10" className="fill-muted">{t}</text>
         </g>
       ))}
     </>
@@ -108,9 +108,9 @@ function XAxis({ total, x }: { total: number; x: (over: number) => number }) {
       {Array.from({ length: total }, (_, i) => i + 1)
         .filter((n) => n % every === 0 || n === 1)
         .map((n) => (
-          <text key={n} x={x(n - 0.5)} y={H - 10} textAnchor="middle" fontSize="10" fill="#5d7566">{n}</text>
+          <text key={n} x={x(n - 0.5)} y={H - 10} textAnchor="middle" fontSize="10" className="fill-muted">{n}</text>
         ))}
-      <text x={W - PAD.right} y={H - 1} textAnchor="end" fontSize="9" fill="#5d7566">over</text>
+      <text x={W - PAD.right} y={H - 1} textAnchor="end" fontSize="9" className="fill-muted">over</text>
     </>
   )
 }
@@ -177,7 +177,7 @@ function Worm({ series, total }: { series: Series[]; total: number }) {
             <polyline className="chart-worm" fill="none" stroke={s.color} strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round"
               points={pts.map(([o, r]) => `${x(o)},${y(r)}`).join(' ')} />
             {pts.slice(1).map(([o, r]) => (
-              <circle key={o} cx={x(o)} cy={y(r)} r="3" fill="#fff" stroke={s.color} strokeWidth="2">
+              <circle key={o} cx={x(o)} cy={y(r)} r="3" className="fill-surface" stroke={s.color} strokeWidth="2">
                 <title>{`${s.label}: ${r} after ${o} over${o === 1 ? '' : 's'}`}</title>
               </circle>
             ))}
