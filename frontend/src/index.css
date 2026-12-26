@@ -55,39 +55,49 @@
   }
 }
 
-/* the bat in the logo taps the ball now and then */
-.bat-logo {
-  position: relative;
-  display: inline-block;
-  width: 12px;
-  height: 30px;
-  transform: rotate(28deg);
-  animation: bat-tap 3.2s ease-in-out infinite;
+/* the logo: the ball comes in, hits the stumps and sends the bails flying.
+   The plain styles are the moment after the hit, which is what reduced motion shows. */
+.wicket-middle,
+.wicket-bail,
+.wicket-ball {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: 3.2s ease-out infinite;
 }
-.bat-logo::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 12px;
-  height: 21px;
-  border-radius: 5px 5px 3px 3px;
-  background: linear-gradient(90deg, #e8c88a, #c79a54);
+.wicket-middle {
+  transform-origin: bottom;
+  transform: rotate(-9deg);
+  animation-name: wicket-middle;
 }
-.bat-logo::after {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 20px;
-  width: 4px;
-  height: 11px;
-  border-radius: 2px;
-  background: #222;
+.wicket-bail-left {
+  transform: translate(-2px, -4px) rotate(-24deg);
+  animation-name: wicket-bail-left;
 }
-@keyframes bat-tap {
-  0%, 60%, 100% { transform: rotate(28deg); }
-  70% { transform: rotate(-16deg); }
-  80% { transform: rotate(34deg); }
+.wicket-bail-right {
+  transform: translate(2px, -4px) rotate(24deg);
+  animation-name: wicket-bail-right;
+}
+.wicket-ball {
+  animation-name: wicket-ball;
+}
+@keyframes wicket-middle {
+  0%, 28%, 100% { transform: rotate(0); }
+  45%, 90% { transform: rotate(-9deg); }
+}
+@keyframes wicket-bail-left {
+  0%, 28%, 100% { transform: none; }
+  45%, 90% { transform: translate(-2px, -4px) rotate(-24deg); }
+}
+@keyframes wicket-bail-right {
+  0%, 28%, 100% { transform: none; }
+  45%, 90% { transform: translate(2px, -4px) rotate(24deg); }
+}
+@keyframes wicket-ball {
+  0% { transform: translate(22px, 2px); opacity: 0; }
+  10% { opacity: 1; }
+  28% { transform: translate(0, 15.5px); }
+  45%, 90% { transform: none; opacity: 1; }
+  100% { transform: none; opacity: 0; }
 }
 
 /* the red leather ball used as a progress marker. It lives in the components layer so that
