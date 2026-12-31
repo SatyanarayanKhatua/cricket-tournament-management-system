@@ -1,13 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
+import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { api } from '../../api/client'
 import type { Player, Team, Tournament } from '../../api/types'
 import { Alert, Button, Card, Check, Field, Select, outline, small } from '../../components/ui'
 import Modal from '../../components/Modal'
 import { canBowl } from '../../api/bowling'
+import { useT } from '../../i18n/text'
+import { parsePlayerList, type Role } from './playerList'
 import { text } from './schemas'
 import { useSave, useTeams } from '../../api/hooks'
 import { Panel, RowActions, Table, TournamentPicker } from './shared'
@@ -149,7 +152,74 @@ function PlayerForm({ teamId, editing, count, onDone, onClose }: {
   )
 }
 
+/** Adds a whole squad from one box: one player per line, with an optional role after a dash. */
+function BulkPlayers({ teamId, existing, onClose }: { teamId: number; existing: string[]; onClose: () => void }) {
+  const t = useT()
+  const queryClient = useQueryClient()
+  const [list, setList] = useState('')
+  const [role, setRole] = useState<Role>('BATTER')
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<{ added: number; skipped: string[] }>()
+  const [error, setError] = useState<string>()
+  const parsed = parsePlayerList(list, role, existing)
+
+  const add = async () => {
+    setBusy(true); setError(undefined); setResult(undefined)
+    let added = 0
+    try {
+      for (const p of parsed.players) {
+        await api(`/api/teams/${teamId}/players`, {
+          method: 'POST',
+          body: { name: p.name, role: p.role, battingStyle: 'RIGHT_HAND', bowlingStyle: '', canBowl: false },
+        })
+        added++
+      }
+      setList('')
+      setResult({ added, skipped: parsed.skipped })
+    } catch (e) {
+      setError(`${added} added, then: ${(e as Error).message}`)
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: ['players', teamId] })
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Panel title="Paste players" onCancel={onClose} cancelLabel="Close">
+      <p className="mb-2 text-sm text-soft">{t('bulk.help')}</p>
+      {error && <Alert>{error}</Alert>}
+      {result && (
+        <p className="mb-2 font-semibold text-accent" role="status">
+          {t('bulk.done', { n: result.added })}
+          {result.skipped.length > 0 && ' ' + t('bulk.skipped', { names: result.skipped.join(', ') })}
+        </p>
+      )}
+      <textarea aria-label="Players, one per line" rows={10} value={list} onChange={(e) => { setList(e.target.value); setResult(undefined) }}
+        placeholder={'Rohan Das\nAman Roy - Bowler\nSagar Nayak - Keeper'}
+        className="mb-3 w-full rounded-lg border border-line-strong px-3 py-2 text-base sm:text-sm" />
+      <Select label="Role when none is written" value={role} onChange={(e) => setRole(e.target.value as Role)}>{options(ROLES)}</Select>
+      {parsed.tooLong.length > 0 && <Alert>Too long (100 characters at most): {parsed.tooLong.join(', ')}</Alert>}
+      <p className="mb-2 text-sm text-muted">{t('bulk.count', { n: parsed.players.length })}</p>
+      <Button className="w-full" disabled={busy || parsed.players.length === 0} onClick={add}>
+        {busy ? 'Adding…' : `Add ${parsed.players.length} player${parsed.players.length === 1 ? '' : 's'}`}
+      </Button>
+    </Panel>
+  )
+}
+
+/** "7 / 11" in amber until the squad is big enough for a match, then green. */
+function SquadCount({ count }: { count: number }) {
+  const t = useT()
+  const ready = count >= MIN_SQUAD
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${ready ? 'bg-accent/20 text-accent' : 'bg-warn/15 text-amber-700'}`}>
+      {ready ? `${count} · ${t('teams.ready')}` : `${count} / ${MIN_SQUAD} · ${t('teams.needMore', { n: MIN_SQUAD - count })}`}
+    </span>
+  )
+}
+
 function Squad({ tournament }: { tournament: Tournament }) {
+  const t = useT()
   const teams = useTeams(tournament.id)
   const [teamId, setTeamId] = useState<number>()
   // undefined: team form closed; null: adding a team
@@ -157,6 +227,7 @@ function Squad({ tournament }: { tournament: Tournament }) {
   const [player, setPlayer] = useState<Player | null>(null)
   // The Add player form is opened with a button, so selecting a team shows only its squad.
   const [addingPlayers, setAddingPlayers] = useState(false)
+  const [pasting, setPasting] = useState(false)
   // While a new team is being created the previous team's squad and player form are hidden.
   const creating = teamForm === null
   const team = teams.data?.find((t) => t.id === teamId) ?? teams.data?.[0]
@@ -165,6 +236,15 @@ function Squad({ tournament }: { tournament: Tournament }) {
     queryFn: () => api<Player[]>(`/api/teams/${team!.id}/players`),
     enabled: !!team,
   })
+  // How many players each team has, so every team can show whether it is ready for a match.
+  const counts = useQueries({
+    queries: (teams.data ?? []).map((tm) => ({
+      queryKey: ['players', tm.id],
+      queryFn: () => api<Player[]>(`/api/teams/${tm.id}/players`),
+    })),
+  })
+  const countOf = (id: number) => counts[(teams.data ?? []).findIndex((tm) => tm.id === id)]?.data?.length
+  const allReady = (teams.data?.length ?? 0) >= 2 && (teams.data ?? []).every((tm) => (countOf(tm.id) ?? 0) >= MIN_SQUAD)
   const removePlayer = useSave(() => setPlayer(null))
   const removeTeam = useSave(() => setTeamId(undefined))
   const error = teams.error ?? players.error ?? removePlayer.error ?? removeTeam.error
@@ -173,6 +253,7 @@ function Squad({ tournament }: { tournament: Tournament }) {
     setTeamId(id)
     setPlayer(null)
     setAddingPlayers(false)
+    setPasting(false)
     removeTeam.reset()
     removePlayer.reset()
   }
@@ -180,6 +261,12 @@ function Squad({ tournament }: { tournament: Tournament }) {
   return (
     <>
       {error && <Alert>{error.message}</Alert>}
+      {allReady && (
+        <Link to={`/manage/matches?tournament=${tournament.id}`}
+          className="mb-4 block rounded-xl bg-accent px-4 py-3 text-center font-bold text-white shadow-sm hover:brightness-110">
+          {t('teams.next')}
+        </Link>
+      )}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_1fr_340px]">
         <Card>
           <div className="mb-3 flex items-center justify-between">
@@ -187,10 +274,11 @@ function Squad({ tournament }: { tournament: Tournament }) {
             <Button type="button" className={small} onClick={() => setTeamForm(null)}>+ New team</Button>
           </div>
           {teams.data?.length === 0 && <p className="text-muted">No teams yet.</p>}
-          {teams.data?.map((t) => (
-            <button key={t.id} onClick={() => select(t.id)} aria-pressed={!creating && t.id === team?.id}
-              className={`mb-2 w-full cursor-pointer rounded-lg border-2 p-2 font-semibold ${!creating && t.id === team?.id ? 'border-accent bg-accent/15' : 'border-line'}`}>
-              {t.name}
+          {teams.data?.map((tm) => (
+            <button key={tm.id} onClick={() => select(tm.id)} aria-pressed={!creating && tm.id === team?.id}
+              className={`mb-2 w-full cursor-pointer rounded-lg border-2 p-2 font-semibold ${!creating && tm.id === team?.id ? 'border-accent bg-accent/15' : 'border-line'}`}>
+              <span className="block">{tm.name}</span>
+              {countOf(tm.id) != null && <span className="mt-1 inline-block"><SquadCount count={countOf(tm.id)!} /></span>}
             </button>
           ))}
         </Card>
@@ -204,9 +292,11 @@ function Squad({ tournament }: { tournament: Tournament }) {
                 <h2 className="text-base font-bold">
                   {team.name} players ({players.data?.length ?? 0})
                   <span className="ml-2 text-xs font-normal text-muted">{players.data?.filter(canBowl).length ?? 0} can bowl</span>
+                  <span className="ml-2"><SquadCount count={players.data?.length ?? 0} /></span>
                 </h2>
                 <div className="flex gap-2">
-                  {!addingPlayers && <Button type="button" className={small} onClick={() => setAddingPlayers(true)}>+ Add player</Button>}
+                  {!addingPlayers && !pasting && <Button type="button" className={small} onClick={() => setAddingPlayers(true)}>+ Add player</Button>}
+                  {!pasting && <Button type="button" className={small} onClick={() => { setPasting(true); setAddingPlayers(false); setPlayer(null) }}>Paste players</Button>}
                   <Button type="button" className={`${outline} ${small}`} onClick={() => setTeamForm(team)}>Edit team</Button>
                   <Button type="button" className={`${outline} ${small}`}
                     onClick={() => window.confirm(`Delete ${team.name} and all its players? This cannot be undone.`)
@@ -215,13 +305,14 @@ function Squad({ tournament }: { tournament: Tournament }) {
                   </Button>
                 </div>
               </div>
+              {players.data?.length === 0 && <p className="mb-3 rounded-lg bg-accent/10 px-3 py-2">{t('teams.firstPlayers')}</p>}
               <Table heads={['Name', 'Role', '']} rows={players.data?.length ?? 0} empty="No players yet. A match needs at least 11 per team.">
                 {players.data?.map((p) => (
                   <tr key={p.id}>
                     <td>{p.name}</td>
                     <td>{ROLES[p.role]}{(p.role === 'BATTER' || p.role === 'WICKET_KEEPER') && p.canBowl ? ' · bowls' : ''}</td>
                     <td>
-                      <RowActions name={p.name} onEdit={() => { setPlayer(p); setAddingPlayers(true) }}
+                      <RowActions name={p.name} onEdit={() => { setPlayer(p); setAddingPlayers(true); setPasting(false) }}
                         onDelete={() => removePlayer.mutate({ path: `/api/players/${p.id}`, method: 'DELETE' })} />
                     </td>
                   </tr>
@@ -242,7 +333,10 @@ function Squad({ tournament }: { tournament: Tournament }) {
                 setTeamForm(undefined)
               }} />
           )}
-          {team && !creating && (addingPlayers || player) && (
+          {team && !creating && pasting && (
+            <BulkPlayers key={team.id} teamId={team.id} existing={players.data?.map((p) => p.name) ?? []} onClose={() => setPasting(false)} />
+          )}
+          {team && !creating && !pasting && (addingPlayers || player) && (
             <PlayerForm key={`${team.id}-${player?.id ?? 'new'}`} teamId={team.id} editing={player}
               count={players.data?.length ?? 0} onDone={() => setPlayer(null)} onClose={() => setAddingPlayers(false)} />
           )}

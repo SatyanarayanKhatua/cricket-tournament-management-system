@@ -1,6 +1,8 @@
 import { Navigate, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom'
 import { useSession } from '../../auth/useAuth'
+import Hint from '../../components/Hint'
 import { Alert } from '../../components/ui'
+import type { TextKey } from '../../i18n/text'
 
 const tabs = [
   ['tournaments', 'Tournaments'],
@@ -8,6 +10,10 @@ const tabs = [
   ['matches', 'Matches'],
   ['fixtures', 'Fixtures and playoffs'],
 ]
+
+const HINTS: Record<string, TextKey> = {
+  tournaments: 'hint.tournaments', teams: 'hint.teams', matches: 'hint.matches', fixtures: 'hint.fixtures',
+}
 
 export default function ManageLayout() {
   const session = useSession()
@@ -29,6 +35,7 @@ export default function ManageLayout() {
           </NavLink>
         ))}
       </nav>
+      {HINTS[location.pathname.split('/').pop() ?? ''] && <Hint textKey={HINTS[location.pathname.split('/').pop() ?? '']} />}
       <Outlet />
     </>
   )
