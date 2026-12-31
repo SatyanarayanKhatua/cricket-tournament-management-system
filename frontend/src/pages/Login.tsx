@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { login } from '../auth/useAuth'
-import { Alert, Button, Field, FormCard } from '../components/ui'
+import { Alert, Button, Field, FormCard, smallButton } from '../components/ui'
 
 const schema = z.object({
   username: z.string().trim().min(1, 'Username is required'),
@@ -35,7 +35,7 @@ export default function Login() {
         <Field label="Password" type="password" autoComplete="current-password" error={errors.password?.message} {...register('password')} />
         <Button className="w-full" disabled={isSubmitting}>{isSubmitting ? 'Logging in…' : 'Log in'}</Button>
       </form>
-      <p className="mt-4 text-muted">New scorer? <Link to="/register" className="text-accent underline">Register</Link></p>
+      <p className="mt-4 flex items-center gap-2 text-muted">New scorer? <Link to="/register" className={smallButton}>Register</Link></p>
     </FormCard>
   )
 }

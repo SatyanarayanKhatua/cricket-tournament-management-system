@@ -1,5 +1,6 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import { smallButton } from './components/ui'
 import SplashScreen from './components/SplashScreen'
 import ChangePassword from './pages/ChangePassword'
 import Home from './pages/Home'
@@ -38,7 +39,7 @@ export default function App() {
           <Route path="score" element={<ScoreList />} />
           <Route path="score/:matchId" element={<MatchScoring />} />
           <Route path="score/:matchId/report" element={<ScoreReport />} />
-          <Route path="*" element={<p>Page not found. <Link to="/" className="underline">Go home</Link></p>} />
+          <Route path="*" element={<p className="flex items-center gap-2">Page not found. <Link to="/" className={smallButton}>Go home</Link></p>} />
         </Route>
       </Routes>
     </BrowserRouter>

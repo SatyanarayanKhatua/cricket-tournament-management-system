@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Tournament } from '../../api/types'
-import { Alert, Button, Card, Select, outline, small } from '../../components/ui'
+import { Alert, Button, Card, Select, outline, small, smallButton } from '../../components/ui'
 import { useTournaments } from '../../api/hooks'
 
 /** The tournament being managed is kept in the URL so it survives reloads and tab changes. */
@@ -60,7 +60,7 @@ export function Panel({ title, children, onCancel, cancelLabel = 'Cancel' }: { t
     <Card>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-base font-bold">{title}</h2>
-        {onCancel && <button type="button" className="cursor-pointer text-accent underline" onClick={onCancel}>{cancelLabel}</button>}
+        {onCancel && <button type="button" className={smallButton} onClick={onCancel}>{cancelLabel}</button>}
       </div>
       {children}
     </Card>
