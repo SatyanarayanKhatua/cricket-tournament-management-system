@@ -18,7 +18,12 @@ export function Button({ className = '', ...props }: ComponentProps<'button'>) {
   )
 }
 
-export function Field({ label, error, ...props }: ComponentProps<'input'> & { label: string; error?: string }) {
+/** A short explanation shown under a field, so people know what to enter. */
+function HintText({ children }: { children?: ReactNode }) {
+  return children ? <span className="mt-1 block text-xs leading-5 text-soft">{children}</span> : null
+}
+
+export function Field({ label, error, hint, ...props }: ComponentProps<'input'> & { label: string; error?: string; hint?: ReactNode }) {
   return (
     <label className="mb-3 block min-w-0">
       <span className="mb-1 block text-xs font-semibold text-muted">{label}</span>
@@ -27,6 +32,7 @@ export function Field({ label, error, ...props }: ComponentProps<'input'> & { la
         aria-invalid={!!error}
         {...props}
       />
+      <HintText>{hint}</HintText>
       {error && <span className="mt-1 block text-xs text-bad">{error}</span>}
     </label>
   )
@@ -50,7 +56,7 @@ export function FormCard({ title, children }: { title: string; children: ReactNo
   )
 }
 
-export function Select({ label, error, children, ...props }: ComponentProps<'select'> & { label: string; error?: string }) {
+export function Select({ label, error, hint, children, ...props }: ComponentProps<'select'> & { label: string; error?: string; hint?: ReactNode }) {
   return (
     <label className="mb-3 block min-w-0">
       <span className="mb-1 block text-xs font-semibold text-muted">{label}</span>
@@ -61,16 +67,20 @@ export function Select({ label, error, children, ...props }: ComponentProps<'sel
       >
         {children}
       </select>
+      <HintText>{hint}</HintText>
       {error && <span className="mt-1 block text-xs text-bad">{error}</span>}
     </label>
   )
 }
 
-export function Check({ label, ...props }: ComponentProps<'input'> & { label: string }) {
+export function Check({ label, hint, ...props }: ComponentProps<'input'> & { label: string; hint?: ReactNode }) {
   return (
-    <label className="mb-2 flex items-center gap-2 rounded-lg border border-line px-3 py-2">
-      <input type="checkbox" className="size-4 accent-green-700" {...props} />
-      {label}
+    <label className="mb-2 block rounded-lg border border-line px-3 py-2">
+      <span className="flex items-center gap-2">
+        <input type="checkbox" className="size-4 accent-green-700" {...props} />
+        {label}
+      </span>
+      <HintText>{hint}</HintText>
     </label>
   )
 }

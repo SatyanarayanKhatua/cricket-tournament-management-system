@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form'
 import { api } from '../../api/client'
 import type { Match, Team, Tournament } from '../../api/types'
 import { Alert, Button, Card, Check, Field, Select, outline } from '../../components/ui'
+import { useT } from '../../i18n/text'
 import { matchBody, matchSchema, oversError } from './schemas'
 import { useSave, useTeams } from '../../api/hooks'
 import { Panel, RowActions, Table, TournamentPicker } from './shared'
@@ -12,6 +13,7 @@ import { Panel, RowActions, Table, TournamentPicker } from './shared'
 interface FormProps { tournament: Tournament; teams: Team[]; editing: Match | null; onDone: () => void }
 
 function MatchForm({ tournament, teams, editing, onDone }: FormProps) {
+  const t = useT()
   const { format } = tournament
   const test = format === 'TEST'
   const save = useSave(onDone)
@@ -63,13 +65,13 @@ function MatchForm({ tournament, teams, editing, onDone }: FormProps) {
           <Field label="Date and time" type="datetime-local" error={errors.matchDateTime?.message} {...register('matchDateTime')} />
           {test
             ? <Field label="Scheduled days (1 to 5)" type="number" min={1} max={5} error={errors.scheduledDays?.message} {...register('scheduledDays')} />
-            : <Field label={`Overs (${format})`} type="number" min={1} error={errors.scheduledOvers?.message} {...register('scheduledOvers')} />}
+            : <Field label={`Overs per team (${format})`} type="number" min={1} hint={t('hint.overs')} error={errors.scheduledOvers?.message} {...register('scheduledOvers')} />}
         </Panel>
         <Panel title="Match rules">
           <p className="mb-3 text-amber-700">Rules are locked once the match starts.</p>
-          {!test && <Field label="Max overs per bowler (blank for the standard limit)" type="number" min={1} error={errors.maxOversPerBowler?.message} {...register('maxOversPerBowler')} />}
-          <Check label="Stop a bowler bowling consecutive overs" {...register('consecutiveOverRestriction')} />
-          {!test && <Check label="Super over if tied" {...register('superOverEnabled')} />}
+          {!test && <Field label="Max overs per bowler (blank for the standard limit)" type="number" min={1} hint={t('hint.maxBowler')} error={errors.maxOversPerBowler?.message} {...register('maxOversPerBowler')} />}
+          <Check label="Stop a bowler bowling consecutive overs" hint={t('hint.consecutive')} {...register('consecutiveOverRestriction')} />
+          {!test && <Check label="Super over if tied" hint={t('hint.superOver')} {...register('superOverEnabled')} />}
           <Field label="Custom rules" error={errors.customRules?.message} {...register('customRules')} />
           <Button className="w-full" disabled={save.isPending}>{editing ? 'Save changes' : 'Schedule match'}</Button>
         </Panel>
