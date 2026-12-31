@@ -4,11 +4,13 @@ import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import type { Tournament } from '../../api/types'
 import { Alert, Button, Card, Check, Field, Select, smallButton } from '../../components/ui'
+import { useT } from '../../i18n/text'
 import { tournamentSchema } from './schemas'
 import { useSave, useTournaments } from '../../api/hooks'
 import { Panel, RowActions, Table } from './shared'
 
 function TournamentForm({ editing, onDone }: { editing: Tournament | null; onDone: () => void }) {
+  const t = useT()
   const { register, handleSubmit, reset, formState: { errors } } = useForm({
     resolver: zodResolver(tournamentSchema),
     defaultValues: {
@@ -36,7 +38,7 @@ function TournamentForm({ editing, onDone }: { editing: Tournament | null; onDon
         {save.error && <Alert>{save.error.message}</Alert>}
         <Field label="Name" error={errors.name?.message} {...register('name')} />
         <Field label="Location" error={errors.location?.message} {...register('location')} />
-        <Select label="Format" {...register('format')}>
+        <Select label="Format" hint={t('hint.format')} {...register('format')}>
           {['T20', 'ODI', 'TEST', 'CUSTOM'].map((f) => <option key={f}>{f}</option>)}
         </Select>
         <div className="grid grid-cols-2 gap-3">

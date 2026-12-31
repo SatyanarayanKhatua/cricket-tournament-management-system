@@ -9,6 +9,7 @@ import {
   DISMISSALS, allowedDismissals, crossedForRunOut, needsFielder, strikerOnly,
   type Dismissal, type Extras, type WicketDetails,
 } from './delivery'
+import { useT } from '../../i18n/text'
 import { overs, type Side } from './useMatchData'
 
 const choice = (on: boolean) =>
@@ -173,6 +174,7 @@ type Action = 'bowler' | 'retire' | 'substitute' | 'overs' | 'target'
 export function MoreActions({ match, innings, sides, nextBatters, xiDefined, onClose }: {
   match: Match; innings: Innings; sides: readonly [Side, Side]; nextBatters: Player[]; xiDefined: boolean; onClose: () => void
 }) {
+  const t = useT()
   const [action, setAction] = useState<Action>()
   const [values, setValues] = useState<Record<string, string>>({})
   const save = useSave(onClose)
@@ -282,7 +284,7 @@ export function MoreActions({ match, innings, sides, nextBatters, xiDefined, onC
       )}
       {action === 'overs' && (
         <>
-          <Field label="Overs per side" type="number" min={1} value={value('overs', String(match.currentOvers ?? ''))} onChange={set('overs')} />
+          <Field label="Overs per team" type="number" min={1} hint={t('hint.reviseOvers')} value={value('overs', String(match.currentOvers ?? ''))} onChange={set('overs')} />
           <Field label="Reason" value={value('reason')} onChange={set('reason')} />
           {submit('Revise overs', !(Number(value('overs', String(match.currentOvers ?? ''))) > 0) || !value('reason').trim(),
             () => post(`${base}/overs`, { revisedOvers: Number(value('overs', String(match.currentOvers ?? ''))), reason: value('reason') }, 'PATCH'))}
@@ -290,7 +292,7 @@ export function MoreActions({ match, innings, sides, nextBatters, xiDefined, onC
       )}
       {action === 'target' && (
         <>
-          <Field label="Target set by the umpires" type="number" min={1} value={value('target')} onChange={set('target')} />
+          <Field label="Target set by the umpires" type="number" min={1} hint={t('hint.revisedTarget')} value={value('target')} onChange={set('target')} />
           {submit('Set target', !(Number(value('target')) > 0), () => post(`${base}/revised-target`, { target: Number(value('target')) }, 'PATCH'))}
         </>
       )}

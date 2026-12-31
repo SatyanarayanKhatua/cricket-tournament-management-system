@@ -8,6 +8,7 @@ import { api } from '../../api/client'
 import type { Match, Standing, Tournament } from '../../api/types'
 import { Alert, Button, Check, Field, Select, smallButton } from '../../components/ui'
 import { hasRepeatedTeam, suggestedPairs, type Pair } from './playoffs'
+import { useT } from '../../i18n/text'
 import { optionalCount, text, toNumber } from './schemas'
 import { useSave } from '../../api/hooks'
 import { Panel, Table, TournamentPicker } from './shared'
@@ -26,6 +27,7 @@ const leagueSchema = z.object({
 })
 
 function League({ tournament }: { tournament: Tournament }) {
+  const t = useT()
   const [created, setCreated] = useState(0)
   const save = useSave<Match[]>((matches) => setCreated(matches.length))
   const { register, handleSubmit, formState: { errors } } = useForm({
@@ -57,7 +59,7 @@ function League({ tournament }: { tournament: Tournament }) {
           <Field label="Hours between matches" type="number" error={errors.slotHours?.message} {...register('slotHours')} />
         </div>
         <Field label="Venue" error={errors.venue?.message} {...register('venue')} />
-        {tournament.format !== 'TEST' && <Field label="Overs (blank for the format default)" type="number" error={errors.scheduledOvers?.message} {...register('scheduledOvers')} />}
+        {tournament.format !== 'TEST' && <Field label="Overs per team (blank for the format default)" type="number" hint={t('hint.oversFixtures')} error={errors.scheduledOvers?.message} {...register('scheduledOvers')} />}
         <Check label="Play each other twice" {...register('doubleRoundRobin')} />
         <Button className="mt-2 w-full" disabled={save.isPending}>Generate fixtures</Button>
       </form>
@@ -68,6 +70,7 @@ function League({ tournament }: { tournament: Tournament }) {
 const playoffSchema = z.object({ matchDateTime: z.string().min(1, 'Date and time are required'), venue: text('Venue'), scheduledOvers: optionalCount })
 
 function Playoffs({ tournament }: { tournament: Tournament }) {
+  const t = useT()
   const standings = useQuery({
     queryKey: ['standings', tournament.id],
     queryFn: () => api<Standing[]>(`/api/tournaments/${tournament.id}/standings`),
@@ -150,7 +153,7 @@ function Playoffs({ tournament }: { tournament: Tournament }) {
             {created && <Alert tone="success">Created: {created}</Alert>}
             <Field label="Date and time" type="datetime-local" error={errors.matchDateTime?.message} {...register('matchDateTime')} />
             <Field label="Venue" error={errors.venue?.message} {...register('venue')} />
-            {tournament.format !== 'TEST' && <Field label="Overs (blank for the format default)" type="number" error={errors.scheduledOvers?.message} {...register('scheduledOvers')} />}
+            {tournament.format !== 'TEST' && <Field label="Overs per team (blank for the format default)" type="number" hint={t('hint.oversFixtures')} error={errors.scheduledOvers?.message} {...register('scheduledOvers')} />}
             <Button className="w-full" disabled={save.isPending || repeated}>{semisDrawn ? 'Create the final' : 'Create playoff matches'}</Button>
           </form>
         </>
