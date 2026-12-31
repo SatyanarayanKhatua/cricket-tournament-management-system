@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { api } from '../api/client'
-import { Alert, Button, Field, FormCard } from '../components/ui'
+import { Alert, Button, Field, FormCard, smallButton } from '../components/ui'
 import { mismatch, newPassword } from './passwordRules'
 
 const schema = z
@@ -35,7 +35,7 @@ export default function Register() {
     return (
       <FormCard title="Waiting for approval">
         <Alert tone="success">{done}</Alert>
-        <Link to="/" className="text-accent underline">Back to home</Link>
+        <Link to="/" className={smallButton}>Back to home</Link>
       </FormCard>
     )
   }

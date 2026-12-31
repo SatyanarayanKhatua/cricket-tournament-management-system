@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Match, PlayerStats, Standing, Tournament } from '../api/types'
-import { Alert, Card } from '../components/ui'
+import { Alert, Card, smallButton } from '../components/ui'
 import MatchRow from './MatchRow'
 import { formatNrr, groupMatches } from './results'
 
@@ -159,7 +159,7 @@ export default function TournamentPage() {
 
   return (
     <>
-      <Link to="/" className="text-accent underline">← Home</Link>
+      <Link to="/" className={smallButton}>← Home</Link>
       <h1 className="mt-1 text-3xl font-black text-deep">{t.name}</h1>
       <p className="text-muted">{t.location} · {t.format} · {date(t.startDate)} – {date(t.endDate)}</p>
       {t.championTeamName && (

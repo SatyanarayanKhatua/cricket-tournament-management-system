@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Innings, Match, Tournament } from '../api/types'
 import { useSession } from '../auth/useAuth'
-import { Alert, Card } from '../components/ui'
+import { Alert, Card, linkButton, linkButtonOutline, smallButton } from '../components/ui'
 import MatchRow from './MatchRow'
 import { recentResults } from './results'
 
@@ -65,8 +65,10 @@ function LiveCard({ match }: { match: Match }) {
           Need {current.runsLeft} from {current.ballsRemaining} balls
         </p>
       )}
-      <Link to={`/matches/${match.id}`} className="mt-2 mr-4 inline-block font-semibold text-accent underline">Full scorecard →</Link>
-      {session && <Link to={`/score/${match.id}`} className="mt-2 inline-block font-semibold text-accent underline">Score this match →</Link>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link to={`/matches/${match.id}`} className={linkButtonOutline}>Full scorecard →</Link>
+        {session && <Link to={`/score/${match.id}`} className={linkButton}>Score this match →</Link>}
+      </div>
     </Card>
   )
 }
@@ -128,7 +130,7 @@ export default function Home() {
               {tournaments.data.map((t) => (
                 <tr key={t.id} className="border-t border-line">
                   <td className="p-2 font-bold">
-                    <Link to={`/tournaments/${t.id}`} className="text-deep underline decoration-line-strong underline-offset-4 hover:text-accent">{t.name}</Link>
+                    <Link to={`/tournaments/${t.id}`} className={smallButton}>{t.name}</Link>
                   </td>
                   <td className="p-2">{t.location}</td>
                   <td className="p-2">{t.format}</td>
@@ -137,7 +139,7 @@ export default function Home() {
                     <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${badge[t.status]}`}>{t.status}</span>
                   </td>
                   <td className="p-2 text-right">
-                    <Link to={`/tournaments/${t.id}`} className="font-bold text-accent hover:underline">Matches & table →</Link>
+                    <Link to={`/tournaments/${t.id}`} className={`${smallButton} whitespace-nowrap`}>Matches & table →</Link>
                   </td>
                 </tr>
               ))}
