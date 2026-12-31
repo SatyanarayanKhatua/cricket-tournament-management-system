@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { logout, useSession } from '../auth/useAuth'
 import AccountMenu from './AccountMenu'
+import LanguageSwitch from './LanguageSwitch'
 import ThemeToggle from './ThemeToggle'
 import WicketLogo from './WicketLogo'
 
@@ -29,6 +30,7 @@ export default function Layout() {
           </div>
 
           <div className="ml-auto flex items-center gap-3">
+            <LanguageSwitch />
             <ThemeToggle />
             {session ? (
               <AccountMenu session={session} onLogout={() => logout().then(() => navigate('/'))} />
