@@ -87,3 +87,10 @@ export function Check({ label, hint, ...props }: ComponentProps<'input'> & { lab
 
 export const outline = 'border border-line-strong !bg-surface !text-ink !shadow-none hover:!bg-tint'
 export const small = '!px-3 !py-1 text-xs'
+
+/** For a <Link> that does something (open a page): shaped like a button so it does not read as plain text. */
+const linkBase = 'inline-block cursor-pointer rounded-lg px-4 py-2 text-center font-bold transition'
+export const linkButton = `${linkBase} bg-accent text-white shadow-sm hover:brightness-110`
+export const linkButtonOutline = `${linkBase} border border-line-strong bg-surface text-ink hover:bg-tint`
+/** A smaller outlined button for "Back", "Close" and "Cancel". */
+export const smallButton = 'inline-block cursor-pointer rounded-lg border border-line-strong bg-surface px-3 py-1 text-sm font-bold text-ink transition hover:bg-tint'

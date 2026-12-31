@@ -1,7 +1,7 @@
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import type { Innings, Match, PlayingXi } from '../../api/types'
 import { useSession } from '../../auth/useAuth'
-import { Alert } from '../../components/ui'
+import { Alert, smallButton } from '../../components/ui'
 import Break from './Break'
 import Console from './Console'
 import Setup from './Setup'
@@ -35,7 +35,7 @@ export default function MatchScoring() {
   return (
     <>
       <div className="mb-3">
-        <Link to="/score" className="text-accent underline">← All matches</Link>
+        <Link to="/score" className={smallButton}>← All matches</Link>
         {match.data && (
           <>
             <h1 className="text-xl font-bold lg:text-2xl">{match.data.team1Name} v {match.data.team2Name}</h1>

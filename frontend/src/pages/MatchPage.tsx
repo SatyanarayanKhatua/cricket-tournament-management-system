@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Innings, Match } from '../api/types'
 import { useLiveMatch } from '../api/useLiveMatch'
-import { Alert, Card } from '../components/ui'
+import { Alert, Card, smallButton } from '../components/ui'
 import BallEffect from './live/BallEffect'
 import { useBallEffect } from './live/effectLogic'
 import { currentInnings } from './live/ballFeed'
@@ -194,7 +194,7 @@ export default function MatchPage() {
           </>
         )}
       </div>
-      <Link to="/" className="text-accent underline">← Back to home</Link>
+      <Link to="/" className={smallButton}>← Back to home</Link>
     </>
   )
 }

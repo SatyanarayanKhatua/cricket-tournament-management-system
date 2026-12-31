@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { api } from '../../api/client'
 import type { Match, Standing, Tournament } from '../../api/types'
-import { Alert, Button, Check, Field, Select } from '../../components/ui'
+import { Alert, Button, Check, Field, Select, smallButton } from '../../components/ui'
 import { hasRepeatedTeam, suggestedPairs, type Pair } from './playoffs'
 import { useT } from '../../i18n/text'
 import { optionalCount, text, toNumber } from './schemas'
@@ -49,7 +49,7 @@ function League({ tournament }: { tournament: Tournament }) {
         {save.error && <Alert>{save.error.message}</Alert>}
         {created > 0 && (
           <Alert tone="success">
-            Created {created} matches. <Link className="underline" to={`/manage/matches?tournament=${tournament.id}`}>View them</Link>
+            Created {created} matches. <Link className={`${smallButton} ml-1`} to={`/manage/matches?tournament=${tournament.id}`}>View them</Link>
           </Alert>
         )}
         <div className="grid grid-cols-2 gap-x-3">
@@ -110,7 +110,7 @@ function Playoffs({ tournament }: { tournament: Tournament }) {
     <Panel title="Playoffs">
       {!tournament.playoffsEnabled ? (
         <p className="text-muted">
-          Playoffs are turned off for this tournament. You can enable them on the <Link className="underline" to="/manage/tournaments">Tournaments</Link> tab.
+          Playoffs are turned off for this tournament. You can enable them on the <Link className={`${smallButton} mx-1`} to="/manage/tournaments">Tournaments</Link> tab.
         </p>
       ) : (
         <>

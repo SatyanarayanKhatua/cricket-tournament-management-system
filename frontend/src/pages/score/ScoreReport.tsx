@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { api } from '../../api/client'
 import type { Innings, Match, Player, PlayingXi } from '../../api/types'
 import { useSession } from '../../auth/useAuth'
-import { Alert, Button } from '../../components/ui'
+import { Alert, Button, smallButton } from '../../components/ui'
 import { didNotBat, dismissalText, extrasLine, extrasOf, runRateText } from './report'
 import { overs, useInningsDetail, useMatch, useSides, type Side } from './useMatchData'
 
@@ -108,7 +108,7 @@ function Report({ match, innings, sides }: { match: Match; innings: Innings[]; s
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Link to={`/score/${match.id}`} className="text-accent underline">← Back to the match</Link>
+        <Link to={`/score/${match.id}`} className={smallButton}>← Back to the match</Link>
         <div className="flex items-center gap-3">
           <span className="text-xs text-muted">In the print window, choose "Save as PDF".</span>
           <Button disabled={loading} onClick={() => window.print()}>{loading ? 'Loading…' : 'Download PDF'}</Button>
@@ -162,7 +162,7 @@ export default function ScoreReport() {
     return (
       <>
         <Alert>The scorecard can be downloaded once the match is completed.</Alert>
-        <Link to={`/score/${id}`} className="text-accent underline">← Back to the match</Link>
+        <Link to={`/score/${id}`} className={smallButton}>← Back to the match</Link>
       </>
     )
   }

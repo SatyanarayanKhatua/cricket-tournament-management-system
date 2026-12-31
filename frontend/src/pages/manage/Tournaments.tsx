@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import type { Tournament } from '../../api/types'
-import { Alert, Button, Card, Check, Field, Select } from '../../components/ui'
+import { Alert, Button, Card, Check, Field, Select, smallButton } from '../../components/ui'
 import { useT } from '../../i18n/text'
 import { tournamentSchema } from './schemas'
 import { useSave, useTournaments } from '../../api/hooks'
@@ -65,7 +65,7 @@ export default function Tournaments() {
         <Table heads={['Name', 'Format', 'Status', '']} rows={data.length} empty="No tournaments yet. Create the first one.">
           {data.map((t) => (
             <tr key={t.id}>
-              <td><Link className="font-semibold text-accent underline" to={`/manage/teams?tournament=${t.id}`}>{t.name}</Link></td>
+              <td><Link className={smallButton} to={`/manage/teams?tournament=${t.id}`}>{t.name}</Link></td>
               <td>{t.format}</td>
               <td>{t.status}</td>
               <td>
